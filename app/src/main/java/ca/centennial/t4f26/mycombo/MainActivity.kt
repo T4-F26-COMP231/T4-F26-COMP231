@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
             MyComboTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Greeting(
-                        name = "Android",
+                        name = "MyCombo",
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
