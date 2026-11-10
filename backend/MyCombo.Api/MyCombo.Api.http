@@ -1,0 +1,7 @@
+@MyCombo.Api_HostAddress = http://localhost:5127
+
+### US70 – user directory with each user's role
+GET {{MyCombo.Api_HostAddress}}/api/admin/users?page=1&pageSize=20
+Accept: application/json
+
+###
