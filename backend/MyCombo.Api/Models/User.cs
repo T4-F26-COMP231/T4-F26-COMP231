@@ -17,4 +17,7 @@ public class User
     public List<ClothingItem> Items { get; set; } = [];
     public List<Outfit> Outfits { get; set; } = [];
     public List<SupportTicket> Tickets { get; set; } = [];
+
+    // Styles used to filter outfit suggestions (US07).
+    public List<UserPreferredStyle> PreferredStyles { get; set; } = [];
 }

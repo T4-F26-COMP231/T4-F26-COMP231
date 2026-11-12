@@ -206,6 +206,20 @@ namespace MyCombo.Api.Data.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("MyCombo.Api.Models.UserPreferredStyle", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Style")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("UserId", "Style");
+
+                    b.ToTable("UserPreferredStyles");
+                });
+
             modelBuilder.Entity("MyCombo.Api.Models.WearLogEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -289,6 +303,17 @@ namespace MyCombo.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MyCombo.Api.Models.UserPreferredStyle", b =>
+                {
+                    b.HasOne("MyCombo.Api.Models.User", "User")
+                        .WithMany("PreferredStyles")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MyCombo.Api.Models.WearLogEntry", b =>
                 {
                     b.HasOne("MyCombo.Api.Models.ClothingItem", "ClothingItem")
@@ -324,6 +349,8 @@ namespace MyCombo.Api.Data.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("Outfits");
+
+                    b.Navigation("PreferredStyles");
 
                     b.Navigation("Tickets");
                 });
