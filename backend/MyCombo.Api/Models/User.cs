@@ -4,10 +4,17 @@ public class User
 {
     public int Id { get; set; }
 
+    // US05 – up to 40 characters.
     public required string DisplayName { get; set; }
 
     public required string Email { get; set; }
 
     // New accounts are Regular Users; staff roles are granted by a User Admin (US82).
     public UserRole Role { get; set; } = UserRole.User;
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public List<ClothingItem> Items { get; set; } = [];
+    public List<Outfit> Outfits { get; set; } = [];
+    public List<SupportTicket> Tickets { get; set; } = [];
 }

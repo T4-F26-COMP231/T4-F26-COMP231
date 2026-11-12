@@ -1,0 +1,75 @@
+# MyCombo API (ASP.NET Core)
+
+The back end for the MyCombo app: an ASP.NET Core Web API (.NET 10) using EF Core and Azure SQL.
+
+## Run it
+
+```powershell
+cd backend
+dotnet test                        # run the tests
+dotnet run --project MyCombo.Api   # API on http://localhost:5127
+```
+
+With no connection string, the API uses a temporary **in-memory database** with 4 sample users.
+Data is lost when the API stops. To use a real SQL Server database, see below.
+
+## Database
+
+### Tables
+
+| Table | Holds | Stories |
+|---|---|---|
+| `Users` | Accounts and their role (User, Support, Admin) | US05, US70, US77 |
+| `ClothingItems` | Wardrobe items and their tags (category, colour, pattern, fit, formality) | US10–US18 |
+| `Outfits` | Saved outfits with a name and optional tag | US30–US33 |
+| `OutfitItems` | Which items are in each outfit | US57 |
+| `WearLog` | One row per item worn per day; wear counts are calculated from it | US43–US45, US52–US63 |
+| `SupportTickets` | Problems reported by users | US46, US49, US50, US87 |
+
+Enums (role, category, fit, formality, ticket status) are stored as text, so `SELECT * FROM Users` shows `Admin` instead of `2`.
+
+Delete rules:
+- Deleting a **user** deletes their items and tickets. Their outfits and wear log must be deleted by the account-deletion code first (SQL Server allows only one cascade path per table).
+- Deleting an **item** removes it from outfits and deletes its wear history.
+- Deleting an **outfit** keeps its items (US58). Set `OutfitId` to null on its wear log rows first.
+
+### Create a local database (first time)
+
+You need SQL Server LocalDB, which comes with Visual Studio. Check with `sqllocaldb info`.
+
+```powershell
+cd backend
+dotnet tool restore                                  # installs dotnet-ef for this repo
+dotnet ef database update --project MyCombo.Api      # creates MyComboDev in LocalDB
+```
+
+Then run the API against it:
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Server=(localdb)\MSSQLLocalDB;Database=MyComboDev;Trusted_Connection=True;TrustServerCertificate=True"
+dotnet run --project MyCombo.Api
+```
+
+### Change the schema (when your story needs a new column or table)
+
+1. Change or add the model in `MyCombo.Api/Models/` and configure it in `Data/AppDbContext.cs`.
+2. Create a migration named after your task:
+   ```powershell
+   dotnet ef migrations add US71_AddIsLocked --project MyCombo.Api --output-dir Data/Migrations
+   ```
+3. Apply it to your local database: `dotnet ef database update --project MyCombo.Api`
+4. Commit the model change **and** the new files in `Data/Migrations/` together.
+
+Never edit a migration that is already on `main`; add a new one instead.
+If two PRs both add migrations, the second one to merge must pull `main`, delete its own migration and run `migrations add` again.
+
+### Azure SQL
+
+`dotnet ef` uses LocalDB by default. To run the migrations against another database (for example Azure SQL), set `MYCOMBO_DB` first:
+
+```powershell
+$env:MYCOMBO_DB = "<Azure SQL connection string>"
+dotnet ef database update --project MyCombo.Api
+```
+
+Never commit connection strings or passwords. The deployed API reads `ConnectionStrings__DefaultConnection` from the App Service settings.
