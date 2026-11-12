@@ -9,11 +9,14 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 var useInMemoryDb = string.IsNullOrWhiteSpace(connectionString);
 
+// Tests set their own name so test classes running in parallel do not share data.
+var inMemoryDbName = builder.Configuration["InMemoryDatabaseName"] ?? "MyComboDev";
+
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
     if (useInMemoryDb)
     {
-        options.UseInMemoryDatabase("MyComboDev");
+        options.UseInMemoryDatabase(inMemoryDbName);
     }
     else
     {
