@@ -25,6 +25,7 @@ Data is lost when the API stops. To use a real SQL Server database, see below.
 | `OutfitItems` | Which items are in each outfit | US57 |
 | `WearLog` | One row per item worn per day; wear counts are calculated from it | US43–US45, US52–US63 |
 | `SupportTickets` | Problems reported by users | US46, US49, US50, US87 |
+| `UserPreferredStyles` | Styles each user chose on the Account screen (one row per style) | US07 |
 
 Enums (role, category, fit, formality, style, ticket status) are stored as text, so `SELECT * FROM Users` shows `Admin` instead of `2`.
 

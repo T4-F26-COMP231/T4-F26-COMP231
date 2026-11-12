@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<OutfitItem> OutfitItems => Set<OutfitItem>();
     public DbSet<WearLogEntry> WearLog => Set<WearLogEntry>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<UserPreferredStyle> UserPreferredStyles => Set<UserPreferredStyle>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -102,6 +103,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .OnDelete(DeleteBehavior.Cascade);
 
             ticket.HasIndex(t => t.Status);
+        });
+
+        modelBuilder.Entity<UserPreferredStyle>(preferred =>
+        {
+            // Each style is stored once per user.
+            preferred.HasKey(p => new { p.UserId, p.Style });
+
+            preferred.HasOne(p => p.User).WithMany(u => u.PreferredStyles)
+                .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
