@@ -24,6 +24,9 @@ public class ClothingItem
     public ItemFit? Fit { get; set; }                 // US15
     public ItemFormality? Formality { get; set; }     // US16
 
+    // Matched against the user's preferred styles when suggesting outfits (US07, US26).
+    public ItemStyle? Style { get; set; }
+
     // Used by the rain/snow rule (US36).
     public bool IsWaterproof { get; set; }
 
@@ -35,3 +38,6 @@ public enum ItemCategory { Top, Bottom, Footwear, Accessory }
 public enum ItemFit { Slim, Regular, Loose }
 
 public enum ItemFormality { Casual, BusinessCasual, Formal }
+
+// The style chips on the Account screen (US07) and the one-off style choice (US26).
+public enum ItemStyle { SmartCasual, Classic, Minimal, Elegant }

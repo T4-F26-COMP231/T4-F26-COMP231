@@ -20,13 +20,13 @@ Data is lost when the API stops. To use a real SQL Server database, see below.
 | Table | Holds | Stories |
 |---|---|---|
 | `Users` | Accounts and their role (User, Support, Admin) | US05, US70, US77 |
-| `ClothingItems` | Wardrobe items and their tags (category, colour, pattern, fit, formality) | US10–US18 |
+| `ClothingItems` | Wardrobe items and their tags (category, colour, pattern, fit, formality, style) | US07, US10–US18 |
 | `Outfits` | Saved outfits with a name and optional tag | US30–US33 |
 | `OutfitItems` | Which items are in each outfit | US57 |
 | `WearLog` | One row per item worn per day; wear counts are calculated from it | US43–US45, US52–US63 |
 | `SupportTickets` | Problems reported by users | US46, US49, US50, US87 |
 
-Enums (role, category, fit, formality, ticket status) are stored as text, so `SELECT * FROM Users` shows `Admin` instead of `2`.
+Enums (role, category, fit, formality, style, ticket status) are stored as text, so `SELECT * FROM Users` shows `Admin` instead of `2`.
 
 Delete rules:
 - Deleting a **user** deletes their items and tickets. Their outfits and wear log must be deleted by the account-deletion code first (SQL Server allows only one cascade path per table).
