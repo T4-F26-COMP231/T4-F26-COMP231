@@ -1,6 +1,5 @@
-//US12 - Assign Item Category
-//TSK01 - Design the item details window
-//TSK02 - Add the required category dropdown to the item form
+//US12 - Assign Item Category (TSK01, TSK02)
+//US15 - Tag Item Fit (TSK01)
 
 import { saveItem } from '../api/items';
 import React, { useState } from 'react';
@@ -22,7 +21,12 @@ const CATEGORIES = [
   'Accessory',
 ];
 
-// Campo visual sin funcionalidad
+const FITS = [
+  'Slim',
+  'Regular',
+  'Loose',
+];
+
 function StaticField({ label, value, hint }) {
   return (
     <View style={styles.field}>
@@ -41,10 +45,13 @@ function StaticField({ label, value, hint }) {
 export default function ItemDetails() {
   const [category, setCategory] = useState('Top');
   const [showCategories, setShowCategories] = useState(false);
+  const [fit, setFit] = useState('Regular');
+  const [showFits, setShowFits] = useState(false);
 
   const handleSave = () => {
     const item = {
         category: category,
+        fit: fit,
     };
 
     const result = saveItem(item);
@@ -82,7 +89,7 @@ export default function ItemDetails() {
           </Text>
         </View>
 
-    
+        {/* Item Category dropdown */}
         <View style={styles.field}>
           <Text style={styles.label}>Category</Text>
 
@@ -115,12 +122,25 @@ export default function ItemDetails() {
           hint="e.g. Solid / Striped"
         />
 
-        {/* Provisional static fields for other item attributes */}
-        <StaticField
-          label="Fit"
-          value="Regular"
-          hint="Slim / Regular / Loose"
-        />
+        {/* Item Fit dropdown */}
+        <View style={styles.field}>
+          <Text style={styles.label}>Fit</Text>
+
+          <TouchableOpacity
+            style={styles.select}
+            onPress={() => setShowFits(true)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Select fit"
+          >
+            <Text style={styles.selectText}>{fit}</Text>
+            <Text style={styles.arrow}>▾</Text>
+          </TouchableOpacity>
+
+          <Text style={styles.hint}>
+            Slim / Regular / Loose
+          </Text>
+        </View>
 
         {/* Provisional static fields for other item attributes */}
         <StaticField
@@ -152,7 +172,7 @@ export default function ItemDetails() {
         </View>
       </ScrollView>
 
-      
+      {/* Item Category dropdown */}
       <Modal
         visible={showCategories}
         transparent
@@ -191,6 +211,47 @@ export default function ItemDetails() {
           </View>
         </View>
       </Modal>
+
+      {/* Item Fit dropdown */}
+      <Modal
+        visible={showFits}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowFits(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowFits(false)}
+          />
+
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>
+              Select fit
+            </Text>
+
+            {FITS.map((item) => (
+              <TouchableOpacity
+                key={item}
+                style={styles.option}
+                onPress={() => {
+                  setFit(item);
+                  setShowFits(false);
+                }}
+              >
+                <Text style={styles.optionText}>
+                  {item}
+                </Text>
+
+                {fit === item && (
+                  <Text style={styles.checkmark}>✓</Text>
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
+      
     </View>
   );
 }

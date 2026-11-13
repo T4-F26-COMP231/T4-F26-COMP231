@@ -1,5 +1,5 @@
-// US12 - Assign Item Category
-// TSK03 - Validate the category in the API and store it
+// US12 - Assign Item Category (TSK03)
+// US13 - Tag Item Fit (TSK02)
 
 // Base URL of the ASP.NET Core Web API, e.g. set in a .env file:
 //   EXPO_PUBLIC_API_URL=https://<your-app-service>.azurewebsites.net
@@ -12,6 +12,12 @@ export const VALID_CATEGORIES = [
   'Accessory',
 ];
 
+export const VALID_FITS = [
+  'Slim',
+  'Regular',
+  'Loose',
+];
+
 export function saveItem(item) {
   // Validate category
   if (!item || typeof item.category !== 'string' || !VALID_CATEGORIES.includes(item.category)) {
@@ -21,9 +27,18 @@ export function saveItem(item) {
     };
   }
 
+  // Validate fit
+  if (!item || typeof item.fit !== 'string' || !VALID_FITS.includes(item.fit)) {
+    return {
+      success: false,
+      message: 'Please select a valid fit.',
+    };
+  }
+
   // Frontend validation only
   const savedItem = {
     category: item.category,
+    fit: item.fit,
   };
 
   console.log('Item validated:', savedItem);
