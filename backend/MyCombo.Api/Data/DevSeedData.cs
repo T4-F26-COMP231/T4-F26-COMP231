@@ -14,11 +14,39 @@ public static class DevSeedData
             return;
         }
 
+        var alex = new User { DisplayName = "Alex Morgan", Email = "alex@example.com", Role = UserRole.User };
+
         db.Users.AddRange(
-            new User { DisplayName = "Alex Morgan", Email = "alex@example.com", Role = UserRole.User },
+            alex,
             new User { DisplayName = "Sam Lee", Email = "sam@example.com", Role = UserRole.Support },
             new User { DisplayName = "Jordan Patel", Email = "jordan@example.com", Role = UserRole.Admin },
             new User { DisplayName = "Chris Wong", Email = "chris@example.com", Role = UserRole.User });
+
+        // A small wardrobe and two saved outfits for Alex (US31 Saved Outfits grid).
+        ClothingItem Item(string name, ItemCategory category, ItemStyle style) =>
+            new() { User = alex, Name = name, Category = category, Style = style };
+
+        var oxford = Item("White oxford shirt", ItemCategory.Top, ItemStyle.SmartCasual);
+        var tee = Item("Grey crew-neck tee", ItemCategory.Top, ItemStyle.Minimal);
+        var chinos = Item("Navy chinos", ItemCategory.Bottom, ItemStyle.SmartCasual);
+        var jeans = Item("Dark jeans", ItemCategory.Bottom, ItemStyle.Minimal);
+        var loafers = Item("Brown loafers", ItemCategory.Footwear, ItemStyle.SmartCasual);
+        var sneakers = Item("White sneakers", ItemCategory.Footwear, ItemStyle.Minimal);
+        var belt = Item("Brown leather belt", ItemCategory.Accessory, ItemStyle.Classic);
+        db.ClothingItems.AddRange(oxford, tee, chinos, jeans, loafers, sneakers, belt);
+
+        Outfit SavedOutfit(string name, string? tag, int daysAgo, params ClothingItem[] items) => new()
+        {
+            User = alex,
+            Name = name,
+            Tag = tag,
+            CreatedAt = DateTime.UtcNow.AddDays(-daysAgo),
+            Items = items.Select(i => new OutfitItem { ClothingItem = i }).ToList(),
+        };
+
+        db.Outfits.AddRange(
+            SavedOutfit("Monday office", "work", 2, oxford, chinos, loafers, belt),
+            SavedOutfit("Weekend errands", null, 1, tee, jeans, sneakers));
 
         db.SaveChanges();
     }
