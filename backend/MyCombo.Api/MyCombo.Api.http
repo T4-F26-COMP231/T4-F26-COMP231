@@ -5,3 +5,19 @@ GET {{MyCombo.Api_HostAddress}}/api/admin/users?page=1&pageSize=20
 Accept: application/json
 
 ###
+
+### US07 – save preferred styles for user 1
+PUT {{MyCombo.Api_HostAddress}}/api/users/1/preferred-styles
+Content-Type: application/json
+
+{ "styles": ["SmartCasual"] }
+
+### US07 – read preferred styles for user 1
+GET {{MyCombo.Api_HostAddress}}/api/users/1/preferred-styles
+Accept: application/json
+
+### US31 – saved outfits for user 1 (Alex Morgan)
+GET {{MyCombo.Api_HostAddress}}/api/users/1/outfits
+Accept: application/json
+
+###
