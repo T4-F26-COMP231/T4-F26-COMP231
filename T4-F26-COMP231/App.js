@@ -1,28 +1,55 @@
+import React, { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 
 import UserDirectory from './src/components/UserDirectory';
+import ItemDetails from './src/components/ItemDetails';
+import BottomNavigation from './src/components/BottomNavigation';
 
-// Temporary entry point: shows the admin user directory until app navigation is set up.
 export default function App() {
+  const [activeTab, setActiveTab] = useState('home');
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>User Directory</Text>
-      <UserDirectory />
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+
+        <View style={styles.content}>
+          {activeTab === 'home' ? (
+            <UserDirectory />
+          ) : (
+            <ItemDetails />
+          )}
+        </View>
+
+        <View style={styles.navigationContainer}>
+          <BottomNavigation
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+          />
+        </View>
+
+        <StatusBar style="dark" />
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingTop: 48,
-    backgroundColor: '#fff',
+    backgroundColor: '#FFFFFF',
   },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    padding: 16,
+  content: {
+    flex: 1,
+    minHeight: 0,
+  },
+  navigationContainer: {
+    flexShrink: 0,
+    width: '100%',
+    backgroundColor: '#FFFFFF',
   },
 });

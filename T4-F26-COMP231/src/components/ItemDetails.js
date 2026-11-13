@@ -1,0 +1,343 @@
+//US12 - Assign Item Category
+//TSK01 - Design the item details window
+//TSK02 - Add the required category dropdown to the item form
+
+import { saveItem } from '../api/items';
+import React, { useState } from 'react';
+import {
+  View,
+  Alert,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  Modal,
+  Pressable,
+  StyleSheet,
+} from 'react-native';
+
+const CATEGORIES = [
+  'Top',
+  'Bottom',
+  'Footwear',
+  'Accessory',
+];
+
+// Campo visual sin funcionalidad
+function StaticField({ label, value, hint }) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+
+      <View style={styles.select}>
+        <Text style={styles.selectText}>{value}</Text>
+        <Text style={styles.arrow}>▾</Text>
+      </View>
+
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export default function ItemDetails() {
+  const [category, setCategory] = useState('Top');
+  const [showCategories, setShowCategories] = useState(false);
+
+  const handleSave = () => {
+    const item = {
+        category: category,
+    };
+
+    const result = saveItem(item);
+
+    if (!result.success) {
+        Alert.alert('Validation error', result.message);
+        return;
+    }
+
+    Alert.alert('Success', result.message);
+
+    console.log('Category submitted:', result.data);
+  };
+
+  return (
+    <View style={styles.container}>
+      
+      <View style={styles.header}>
+        <Text style={styles.brand}>MyCombo</Text>
+        <Text style={styles.username}>Alex Morgan</Text>
+      </View>
+
+      
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.title}>Classify your item</Text>
+
+        
+        <View style={styles.photoPlaceholder}>
+          <Text style={styles.photoText}>
+            Accepted camera photo
+          </Text>
+        </View>
+
+    
+        <View style={styles.field}>
+          <Text style={styles.label}>Category</Text>
+
+          <TouchableOpacity
+            style={styles.select}
+            onPress={() => setShowCategories(true)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Select category"
+          >
+            <Text style={styles.selectText}>{category}</Text>
+            <Text style={styles.arrow}>▾</Text>
+          </TouchableOpacity>
+
+          <Text style={styles.hint}>
+            Top / Bottom / Footwear / Accessory
+          </Text>
+        </View>
+
+        {/* Provisional static fields for other item attributes */}
+        <StaticField
+          label="Colour"
+          value="White"
+        />
+
+        {/* Provisional static fields for other item attributes */}
+        <StaticField
+          label="Pattern"
+          value="Solid"
+          hint="e.g. Solid / Striped"
+        />
+
+        {/* Provisional static fields for other item attributes */}
+        <StaticField
+          label="Fit"
+          value="Regular"
+          hint="Slim / Regular / Loose"
+        />
+
+        {/* Provisional static fields for other item attributes */}
+        <StaticField
+          label="Formality"
+          value="Business casual"
+          hint="Casual / Business casual / Formal"
+        />
+
+        {/* Provisional static fields for buttons */}
+        <View style={styles.buttonContainer}>
+            <TouchableOpacity
+                style={styles.saveButton}
+                activeOpacity={0.7}
+                onPress={handleSave}
+            >
+                <Text style={styles.saveText}>
+                Save item
+                </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+                style={styles.cancelButton}
+                activeOpacity={0.7}
+            >
+                <Text style={styles.cancelButtonText}>
+                Cancel
+                </Text>
+            </TouchableOpacity>
+        </View>
+      </ScrollView>
+
+      
+      <Modal
+        visible={showCategories}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCategories(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowCategories(false)}
+          />
+
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>
+              Select category
+            </Text>
+
+            {CATEGORIES.map((item) => (
+              <TouchableOpacity
+                key={item}
+                style={styles.option}
+                onPress={() => {
+                  setCategory(item);
+                  setShowCategories(false);
+                }}
+              >
+                <Text style={styles.optionText}>
+                  {item}
+                </Text>
+
+                {category === item && (
+                  <Text style={styles.checkmark}>✓</Text>
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  header: {
+    height: 65,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: '#DDDDDD',
+  },
+  brand: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#222222',
+  },
+  username: {
+    fontSize: 12,
+    color: '#333333',
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 30,
+  },
+  title: {
+    fontSize: 15,
+    color: '#555555',
+    marginBottom: 12,
+  },
+  photoPlaceholder: {
+    height: 105,
+    backgroundColor: '#E8E8E8',
+    borderWidth: 1,
+    borderColor: '#CCCCCC',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  photoText: {
+    fontSize: 12,
+    color: '#888888',
+  },
+  field: {
+    marginBottom: 12,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 5,
+  },
+  select: {
+    height: 43,
+    borderWidth: 1,
+    borderColor: '#CCCCCC',
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  selectText: {
+    fontSize: 14,
+    color: '#333333',
+  },
+  arrow: {
+    fontSize: 15,
+    color: '#333333',
+  },
+  hint: {
+    fontSize: 11,
+    color: '#888888',
+    marginTop: 5,
+  },
+  buttonContainer: {
+  flexDirection: 'row',
+  gap: 12,
+  marginTop: 15,
+  },
+  cancelButton: {
+  flex: 1,
+  height: 48,
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: '#222222',
+  borderRadius: 4,
+  alignItems: 'center',
+  justifyContent: 'center',
+  },
+  cancelButtonText: {
+  color: '#222222',
+  fontSize: 14,
+  fontWeight: '600',
+  },
+  saveButton: {
+  flex: 1,
+  height: 48,
+  backgroundColor: '#222222',
+  borderRadius: 4,
+  alignItems: 'center',
+  justifyContent: 'center',
+  },
+  saveText: {
+  color: '#FFFFFF',
+  fontSize: 14,
+  fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    paddingHorizontal: 30,
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    marginBottom: 12,
+    color: '#222222',
+  },
+  option: {
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  optionText: {
+    fontSize: 15,
+    color: '#333333',
+  },
+  checkmark: {
+    fontSize: 17,
+    color: '#222222',
+    fontWeight: '700',
+  },
+});
