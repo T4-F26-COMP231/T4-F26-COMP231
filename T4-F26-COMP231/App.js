@@ -9,20 +9,24 @@ import {
 import UserDirectory from './src/components/UserDirectory';
 import ItemDetails from './src/components/ItemDetails';
 import BottomNavigation from './src/components/BottomNavigation';
+import AccountScreen from './src/components/AccountScreen';
+
+const SCREENS = {
+  home: UserDirectory,
+  wardrobe: ItemDetails,
+  account: AccountScreen,
+};
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
+  const ActiveScreen = SCREENS[activeTab] ?? UserDirectory;
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
 
         <View style={styles.content}>
-          {activeTab === 'home' ? (
-            <UserDirectory />
-          ) : (
-            <ItemDetails />
-          )}
+          <ActiveScreen />
         </View>
 
         <View style={styles.navigationContainer}>
