@@ -1,6 +1,6 @@
 //US12 - Assign Item Category (TSK01, TSK02)
 //US15 - Tag Item Fit (TSK01)
-
+//US14 - Tag an Item Pattern (TSK01)
 import { saveItem } from '../api/items';
 import React, { useState } from 'react';
 import {
@@ -19,6 +19,17 @@ const CATEGORIES = [
   'Bottom',
   'Footwear',
   'Accessory',
+];
+
+const PATTERNS = [
+  'Solid',
+  'Stripes',
+  'Plaid',
+  'Floral',
+  'Polka Dots',
+  'Checkered',
+  'Chevron',
+  'Animal Print',
 ];
 
 const FITS = [
@@ -45,12 +56,15 @@ function StaticField({ label, value, hint }) {
 export default function ItemDetails() {
   const [category, setCategory] = useState('Top');
   const [showCategories, setShowCategories] = useState(false);
+  const [pattern, setPattern] = useState('Solid');
+  const [showPatterns, setShowPatterns] = useState(false);
   const [fit, setFit] = useState('Regular');
   const [showFits, setShowFits] = useState(false);
 
   const handleSave = () => {
     const item = {
         category: category,
+        pattern: pattern,
         fit: fit,
     };
 
@@ -115,12 +129,25 @@ export default function ItemDetails() {
           value="White"
         />
 
-        {/* Provisional static fields for other item attributes */}
-        <StaticField
-          label="Pattern"
-          value="Solid"
-          hint="e.g. Solid / Striped"
-        />
+        {/* Item pattern dropdown */}
+        <View style={styles.field}>
+          <Text style={styles.label}>Pattern</Text>
+
+          <TouchableOpacity
+            style={styles.select}
+            onPress={() => setShowPatterns(true)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Select pattern"
+          >
+            <Text style={styles.selectText}>{pattern}</Text>
+            <Text style={styles.arrow}>▾</Text>
+          </TouchableOpacity>
+
+          <Text style={styles.hint}>
+            e.g. Solid / Striped
+          </Text>
+        </View>
 
         {/* Item Fit dropdown */}
         <View style={styles.field}>
@@ -209,6 +236,59 @@ export default function ItemDetails() {
               </TouchableOpacity>
             ))}
           </View>
+        </View>
+      </Modal>
+
+      {/* Item Pattern dropdown */}
+      <Modal
+        visible={showPatterns}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPatterns(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowPatterns(false)}
+          />
+
+          <ScrollView 
+            style={[
+              styles.modalContent,
+              {
+                maxHeight: 360,
+                flexGrow: 0,
+              },
+            ]}
+            contentContainerStyle={[
+              styles.modalContentContainer,
+              { paddingBottom: 28 },
+            ]}
+            showsVerticalScrollIndicator
+          >
+            <Text style={styles.modalTitle}>
+              Select pattern
+            </Text>
+
+            {PATTERNS.map((item) => (
+              <TouchableOpacity
+                key={item}
+                style={styles.option}
+                onPress={() => {
+                  setPattern(item);
+                  setShowPatterns(false);
+                }}
+              >
+                <Text style={styles.optionText}>
+                  {item}
+                </Text>
+
+                {pattern === item && (
+                  <Text style={styles.checkmark}>✓</Text>
+                )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
       </Modal>
 
