@@ -61,17 +61,21 @@ export default function ItemDetails() {
   const [fit, setFit] = useState('Regular');
   const [showFits, setShowFits] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const item = {
         category: category,
         pattern: pattern,
         fit: fit,
     };
 
-    const result = saveItem(item);
+    //User 1 is the development user used by the local API
+    const result = await saveItem({
+      userId: 1,
+      item,
+    });
 
     if (!result.success) {
-        Alert.alert('Validation error', result.message);
+        Alert.alert('Save error', result.message);
         return;
     }
 

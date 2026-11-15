@@ -31,7 +31,8 @@ export const VALID_FITS = [
   'Loose',
 ];
 
-export function saveItem(item) {
+// validate the complete item and save it through the API
+export async function saveItem({ userId, item }) {
   // Validate category
   if (!item || typeof item.category !== 'string' || !VALID_CATEGORIES.includes(item.category)) {
     return {
@@ -55,19 +56,33 @@ export function saveItem(item) {
       message: 'Please select a valid fit.',
     };
   }
+  
+  // Send all item attribure to the backend
+  const response = await fetch(`${API_URL}/api/users/${userId}/items`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(item),
+  });
+
+  // Report the API failure instead of showing a false success message
+  if (!response.ok) {
+    return {
+      success: false,
+      message: `Unable to save item (HTTP ${response.status}).`,
+    };
+  }
 
   // Frontend validation only
-  const savedItem = {
-    category: item.category,
-    pattern: item.pattern,
-    fit: item.fit,
-  };
+  const savedItem = await response.json();
 
-  console.log('Item validated:', savedItem);
-
+  console.log('Item saved:', savedItem);
+  
+  // Return the item saved by the database
   return {
     success: true,
-    message: 'Item validated successfully.',
-    data: savedItem,
+    message: 'Item saved successfully.',
+    data: await savedItem,
   };
 }
