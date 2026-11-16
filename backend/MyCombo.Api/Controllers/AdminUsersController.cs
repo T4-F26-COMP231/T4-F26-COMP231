@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MyCombo.Api.Auth;
 using MyCombo.Api.Data;
 using MyCombo.Api.Dtos;
+using MyCombo.Api.Models;
 
 namespace MyCombo.Api.Controllers;
 
@@ -11,7 +13,7 @@ namespace MyCombo.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/admin/users")]
-// TODO: add [Authorize(Roles = "Admin")] once Microsoft Entra External ID sign-in is configured.
+[RequirePermission(Permission.ViewUsers)]
 public class AdminUsersController(AppDbContext db) : ControllerBase
 {
     private const int MaxPageSize = 100;
