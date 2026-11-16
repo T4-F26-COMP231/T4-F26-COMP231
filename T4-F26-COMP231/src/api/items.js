@@ -31,7 +31,7 @@ export const VALID_FITS = [
   'Loose',
 ];
 
-export function saveItem(item) {
+export const saveItem = async (item) => {
   // Validate category
   if (!item || typeof item.category !== 'string' || !VALID_CATEGORIES.includes(item.category)) {
     return {
@@ -65,9 +65,49 @@ export function saveItem(item) {
 
   console.log('Item validated:', savedItem);
 
-  return {
-    success: true,
-    message: 'Item validated successfully.',
-    data: savedItem,
-  };
+  // Send item to ASP.NET Core API
+  if (!API_URL) {
+    return {
+      success: false,
+      message: 'API URL is not configured.',
+    };
+  }
+
+  try {
+    const response = await fetch(
+      `${API_URL.replace(/\/+$/, '')}/api/wardrobe`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(savedItem),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return {
+        success: false,
+        message:
+          data.message 
+          || data.title ||
+          'Failed to save item.',
+      };
+    }
+
+    return {
+      success: true,
+      message: 'Item saved successfully.',
+      data,
+    };
+  } catch (error) {
+    console.error('Wardrobe API error:', error);
+
+    return {
+      success: false,
+      message: 'Unable to connect to the server.',
+    };
+  }
 }

@@ -63,14 +63,14 @@ export default function ItemDetails() {
   const [fit, setFit] = useState('Regular');
   const [showFits, setShowFits] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const item = {
         category: category,
         pattern: pattern,
         fit: fit,
     };
 
-    const result = saveItem(item);
+    const result = await saveItem(item);
 
     if (!result.success) {
         Alert.alert('Validation error', result.message);
