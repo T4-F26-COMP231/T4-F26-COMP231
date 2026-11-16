@@ -10,9 +10,10 @@ import UserDirectory from './src/components/UserDirectory';
 import ItemDetails from './src/components/ItemDetails';
 import BottomNavigation from './src/components/BottomNavigation';
 import AccountScreen from './src/components/AccountScreen';
+import Dashboard from './src/components/Dashboard';
 
 const SCREENS = {
-  home: UserDirectory,
+  home: Dashboard,
   wardrobe: ItemDetails,
   account: AccountScreen,
 };
@@ -57,3 +58,4 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
 });
+
