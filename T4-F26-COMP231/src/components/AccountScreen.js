@@ -9,8 +9,9 @@ import {
   StyleSheet,
   Text,
   View,
+  Image
 } from 'react-native';
-
+import Logo from '../../assets/MyComboLogo.png';
 import { getPreferredStyles, savePreferredStyles } from '../api/preferences';
 import { PREFERRED_STYLE_OPTIONS } from '../constants/styles';
 
@@ -70,7 +71,7 @@ export default function AccountScreen({ user = CURRENT_USER }) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.brand}>MyCombo</Text>
+        <Image source={Logo} style={styles.logoImg} />
         <Text style={styles.username}>{user.displayName}</Text>
       </View>
 
@@ -150,6 +151,10 @@ export default function AccountScreen({ user = CURRENT_USER }) {
 }
 
 const styles = StyleSheet.create({
+  logoImg: {
+    width: 70,
+    height: 70
+  },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',

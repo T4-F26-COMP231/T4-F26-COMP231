@@ -12,7 +12,7 @@ public class AdminUsersRoleTests(WebApplicationFactory<Program> factory)
 {
     private static readonly string[] ValidRoles = ["User", "Support", "Admin"];
 
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateAdminClient();
 
     [Fact]
     public async Task UserDirectory_ReturnsRoleForEveryUser()

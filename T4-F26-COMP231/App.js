@@ -10,11 +10,16 @@ import UserDirectory from './src/components/UserDirectory';
 import ItemDetails from './src/components/ItemDetails';
 import BottomNavigation from './src/components/BottomNavigation';
 import AccountScreen from './src/components/AccountScreen';
+import Dashboard from './src/components/Dashboard';
+import TicketSubmission from './src/components/TicketSubmission';
+import SavedOutfits from './src/components/SavedOutfits';
 
 const SCREENS = {
-  home: UserDirectory,
+  home: Dashboard,
   wardrobe: ItemDetails,
+  outfits: SavedOutfits,
   account: AccountScreen,
+  support: TicketSubmission,
 };
 
 export default function App() {
@@ -57,3 +62,4 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
 });
+

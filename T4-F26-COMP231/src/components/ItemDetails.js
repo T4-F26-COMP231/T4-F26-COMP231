@@ -12,7 +12,9 @@ import {
   Modal,
   Pressable,
   StyleSheet,
+  Image
 } from 'react-native';
+import Logo from '../../assets/MyComboLogo.png';
 
 const CATEGORIES = [
   'Top',
@@ -88,7 +90,7 @@ export default function ItemDetails() {
     <View style={styles.container}>
       
       <View style={styles.header}>
-        <Text style={styles.brand}>MyCombo</Text>
+        <Image source={Logo} style={styles.logoImg} />
         <Text style={styles.username}>Alex Morgan</Text>
       </View>
 
@@ -341,6 +343,10 @@ export default function ItemDetails() {
 }
 
 const styles = StyleSheet.create({
+  logoImg: {
+    height: 70,
+    width: 70
+  },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',

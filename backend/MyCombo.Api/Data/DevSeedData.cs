@@ -18,8 +18,8 @@ public static class DevSeedData
 
         db.Users.AddRange(
             alex,
-            new User { DisplayName = "Sam Lee", Email = "sam@example.com", Role = UserRole.Support },
-            new User { DisplayName = "Jordan Patel", Email = "jordan@example.com", Role = UserRole.Admin },
+            new User { DisplayName = "Sam Lee", Email = "sam@example.com", Role = UserRole.Support, Permissions = DefaultPermissions(UserRole.Support) },
+            new User { DisplayName = "Jordan Patel", Email = "jordan@example.com", Role = UserRole.Admin, Permissions = DefaultPermissions(UserRole.Admin) },
             new User { DisplayName = "Chris Wong", Email = "chris@example.com", Role = UserRole.User });
 
         // A small wardrobe and two saved outfits for Alex (US31 Saved Outfits grid).
@@ -50,4 +50,8 @@ public static class DevSeedData
 
         db.SaveChanges();
     }
+
+    // Staff accounts start with every permission their role can hold (US82).
+    private static List<UserPermission> DefaultPermissions(UserRole role) =>
+        RolePermissions.For(role).Select(p => new UserPermission { Permission = p }).ToList();
 }

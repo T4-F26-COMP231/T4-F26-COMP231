@@ -2,6 +2,7 @@
 
 ### US70 – user directory with each user's role
 GET {{MyCombo.Api_HostAddress}}/api/admin/users?page=1&pageSize=20
+X-User-Id: 3
 Accept: application/json
 
 ###
@@ -19,5 +20,22 @@ Accept: application/json
 ### US31 – saved outfits for user 1 (Alex Morgan)
 GET {{MyCombo.Api_HostAddress}}/api/users/1/outfits
 Accept: application/json
+
+###
+
+### US82 – permissions each role can hold (as Jordan Patel, User Admin)
+GET {{MyCombo.Api_HostAddress}}/api/admin/permissions
+X-User-Id: 3
+
+### US82 – Sam Lee's role and permissions
+GET {{MyCombo.Api_HostAddress}}/api/admin/users/2/permissions
+X-User-Id: 3
+
+### US82 – revoke Sam's ReplyToTickets permission
+PUT {{MyCombo.Api_HostAddress}}/api/admin/users/2/permissions
+X-User-Id: 3
+Content-Type: application/json
+
+{ "role": "Support", "permissions": ["ViewTickets"] }
 
 ###

@@ -12,6 +12,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<WearLogEntry> WearLog => Set<WearLogEntry>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<UserPreferredStyle> UserPreferredStyles => Set<UserPreferredStyle>();
+    public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -111,6 +112,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             preferred.HasKey(p => new { p.UserId, p.Style });
 
             preferred.HasOne(p => p.User).WithMany(u => u.PreferredStyles)
+                .HasForeignKey(p => p.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserPermission>(permission =>
+        {
+            // Each permission is held once per user.
+            permission.HasKey(p => new { p.UserId, p.Permission });
+
+            permission.HasOne(p => p.User).WithMany(u => u.Permissions)
                 .HasForeignKey(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });

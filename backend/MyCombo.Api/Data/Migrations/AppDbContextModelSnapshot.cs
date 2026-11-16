@@ -206,6 +206,20 @@ namespace MyCombo.Api.Data.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("MyCombo.Api.Models.UserPermission", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Permission")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("UserId", "Permission");
+
+                    b.ToTable("UserPermissions");
+                });
+
             modelBuilder.Entity("MyCombo.Api.Models.UserPreferredStyle", b =>
                 {
                     b.Property<int>("UserId")
@@ -303,6 +317,17 @@ namespace MyCombo.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MyCombo.Api.Models.UserPermission", b =>
+                {
+                    b.HasOne("MyCombo.Api.Models.User", "User")
+                        .WithMany("Permissions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MyCombo.Api.Models.UserPreferredStyle", b =>
                 {
                     b.HasOne("MyCombo.Api.Models.User", "User")
@@ -349,6 +374,8 @@ namespace MyCombo.Api.Data.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("Outfits");
+
+                    b.Navigation("Permissions");
 
                     b.Navigation("PreferredStyles");
 

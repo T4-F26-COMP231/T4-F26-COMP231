@@ -15,7 +15,7 @@ namespace MyCombo.Api.Tests;
 public class US70AcceptanceTests(IsolatedApiFactory factory)
     : IClassFixture<IsolatedApiFactory>
 {
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly HttpClient _client = factory.CreateAdminClient();
 
     [Fact]
     public async Task OpenUserDirectory_EachUserIsListedWithTheirRole()
