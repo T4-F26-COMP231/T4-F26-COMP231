@@ -13,6 +13,26 @@ dotnet run --project MyCombo.Api   # API on http://localhost:5127
 With no connection string, the API uses a temporary **in-memory database** with 4 sample users.
 Data is lost when the API stops. To use a real SQL Server database, see below.
 
+## Permissions and signing in (temporary)
+
+Staff endpoints check permissions (US82). Each role can hold these, and a User Admin can revoke or grant them back:
+
+| Role | Permissions |
+|---|---|
+| User | none |
+| Support | `ViewTickets`, `ReplyToTickets` |
+| Admin | `ViewUsers`, `ManageAccounts`, `EditPermissions` |
+
+Protect an endpoint with `[RequirePermission(Permission.ViewUsers)]` (see `Auth/`). Not signed in → 401, missing the permission → 403.
+
+**Until Microsoft Entra External ID is set up**, development and tests say who is calling with a header:
+
+```
+X-User-Id: 3        # Jordan Patel, User Admin, in the sample data
+```
+
+This only works when `Auth:AllowDevUserHeader` is `true` (set in `appsettings.Development.json`); everywhere else, protected endpoints return 401. In the app, set `EXPO_PUBLIC_DEV_USER_ID=3`. In tests, use `factory.CreateAdminClient()` or `factory.CreateClientAs(userId)`. When Entra is ready, replace `DevUserHeaderHandler` with JWT bearer sign-in that adds the same `permission` claims; the `[RequirePermission]` checks stay.
+
 ## Database
 
 ### Tables
@@ -26,6 +46,7 @@ Data is lost when the API stops. To use a real SQL Server database, see below.
 | `WearLog` | One row per item worn per day; wear counts are calculated from it | US43–US45, US52–US63 |
 | `SupportTickets` | Problems reported by users | US46, US49, US50, US87 |
 | `UserPreferredStyles` | Styles each user chose on the Account screen (one row per style) | US07 |
+| `UserPermissions` | Staff permissions each account holds (one row per permission) | US82 |
 
 Enums (role, category, fit, formality, style, ticket status) are stored as text, so `SELECT * FROM Users` shows `Admin` instead of `2`.
 

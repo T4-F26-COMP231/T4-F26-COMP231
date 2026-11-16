@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using MyCombo.Api.Auth;
 using MyCombo.Api.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +31,13 @@ builder.Services.AddControllers()
 
 builder.Services.AddOpenApi();
 
+// Who is calling, and what they may do (US82). Until Entra is set up, development and tests
+// use the X-User-Id header (see DevUserHeaderHandler); elsewhere every protected endpoint returns 401.
+builder.Services.AddAuthentication(DevUserHeaderHandler.SchemeName)
+    .AddScheme<DevUserHeaderOptions, DevUserHeaderHandler>(DevUserHeaderHandler.SchemeName, options =>
+        options.Enabled = builder.Configuration.GetValue<bool>("Auth:AllowDevUserHeader"));
+builder.Services.AddAuthorizationBuilder().AddPermissionPolicies();
+
 // Lets the Expo web build (http://localhost:8081) call the API during development.
 builder.Services.AddCors(options =>
     options.AddPolicy("ExpoDev", policy =>
@@ -51,6 +59,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

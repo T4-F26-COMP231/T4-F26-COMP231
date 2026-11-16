@@ -20,4 +20,7 @@ public class User
 
     // Styles used to filter outfit suggestions (US07).
     public List<UserPreferredStyle> PreferredStyles { get; set; } = [];
+
+    // Staff permissions, checked on every API request (US82).
+    public List<UserPermission> Permissions { get; set; } = [];
 }
