@@ -11,11 +11,13 @@ import ItemDetails from './src/components/ItemDetails';
 import BottomNavigation from './src/components/BottomNavigation';
 import AccountScreen from './src/components/AccountScreen';
 import Dashboard from './src/components/Dashboard';
+import TicketSubmission from './src/components/TicketSubmission';
 
 const SCREENS = {
   home: Dashboard,
   wardrobe: ItemDetails,
   account: AccountScreen,
+  support: TicketSubmission,
 };
 
 export default function App() {

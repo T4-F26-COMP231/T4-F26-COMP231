@@ -14,6 +14,7 @@ export default function BottomNavigation({ activeTab, onTabChange }) {
     { id: 'home', label: 'Home' },
     { id: 'wardrobe', label: 'Wardrobe' },
     { id: 'account', label: 'Account' },
+    { id: 'support', label: 'Support' },
   ];
 
   return (
