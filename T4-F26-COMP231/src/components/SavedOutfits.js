@@ -1,0 +1,330 @@
+// US31 – View saved outfits (TSK01): the Saved Outfits grid.
+// Shows every saved outfit as a card with its items, name, tag and saved date.
+
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import { fetchSavedOutfits } from '../api/outfits';
+
+// TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
+// User 1 is Alex Morgan in the API's sample data.
+const CURRENT_USER = { id: 1, displayName: 'Alex Morgan' };
+
+const NUM_COLUMNS = 2;
+
+/** Pads the list with empty cells so the last row's cards keep the same width as the others. */
+export function fillLastRow(outfits, columns = NUM_COLUMNS) {
+  const missing = (columns - (outfits.length % columns)) % columns;
+  return [
+    ...outfits,
+    ...Array.from({ length: missing }, (_, i) => ({ id: `spacer-${i}`, spacer: true })),
+  ];
+}
+
+/** "Saved Nov 14" (adds the year if it is not this year). */
+export function formatSavedDate(isoDate, now = new Date()) {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const options = { month: 'short', day: 'numeric' };
+  if (date.getFullYear() !== now.getFullYear()) {
+    options.year = 'numeric';
+  }
+  return `Saved ${date.toLocaleDateString('en-CA', options)}`;
+}
+
+export default function SavedOutfits({ user = CURRENT_USER }) {
+  const [outfits, setOutfits] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      setError(null);
+      setOutfits(await fetchSavedOutfits({ userId: user.id }));
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [user.id]);
+
+  useEffect(() => {
+    load().finally(() => setLoading(false));
+  }, [load]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const handleRetry = async () => {
+    setLoading(true);
+    await load();
+    setLoading(false);
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.brand}>MyCombo</Text>
+        <Text style={styles.username}>{user.displayName}</Text>
+      </View>
+
+      {loading ? (
+        <ActivityIndicator style={styles.centered} />
+      ) : error ? (
+        <View style={styles.centered}>
+          <Text style={styles.error}>{error}</Text>
+          <Pressable
+            onPress={handleRetry}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.retryText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <FlatList
+          data={fillLastRow(outfits)}
+          keyExtractor={(outfit) => String(outfit.id)}
+          numColumns={NUM_COLUMNS}
+          columnWrapperStyle={styles.columns}
+          contentContainerStyle={styles.list}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          ListHeaderComponent={
+            <Text style={styles.title}>
+              Saved outfits{outfits.length > 0 ? ` (${outfits.length})` : ''}
+            </Text>
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyTitle}>No saved outfits yet</Text>
+              <Text style={styles.emptyText}>
+                Outfits you save from a suggestion will appear here.
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) =>
+            item.spacer ? <View style={styles.spacer} /> : <OutfitCard outfit={item} />
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+function OutfitCard({ outfit }) {
+  const itemCount = outfit.items.length;
+  const label = [
+    outfit.name,
+    outfit.tag ? `tag ${outfit.tag}` : null,
+    `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`,
+    ...outfit.items.map((item) => `${item.category}: ${item.name ?? 'unnamed'}`),
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  return (
+    <View
+      style={styles.card}
+      testID={`outfit-card-${outfit.id}`}
+      accessible
+      accessibilityLabel={label}
+    >
+      <View style={styles.tiles}>
+        {outfit.items.map((item) => (
+          <ItemTile key={item.id} item={item} />
+        ))}
+      </View>
+
+      <Text style={styles.outfitName} numberOfLines={1}>{outfit.name}</Text>
+
+      <View style={styles.metaRow}>
+        {outfit.tag ? (
+          <View style={styles.tag}>
+            <Text style={styles.tagText} numberOfLines={1}>{outfit.tag}</Text>
+          </View>
+        ) : null}
+        <Text style={styles.meta}>
+          {itemCount} {itemCount === 1 ? 'item' : 'items'}
+        </Text>
+      </View>
+
+      <Text style={styles.meta}>{formatSavedDate(outfit.createdAt)}</Text>
+    </View>
+  );
+}
+
+function ItemTile({ item }) {
+  return (
+    <View style={styles.tile}>
+      {item.photoUrl ? (
+        <Image source={{ uri: item.photoUrl }} style={styles.tilePhoto} />
+      ) : (
+        <Text style={styles.tileText} numberOfLines={2}>{item.category}</Text>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  header: {
+    height: 65,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: '#DDDDDD',
+  },
+  brand: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#222222',
+  },
+  username: {
+    fontSize: 12,
+    color: '#333333',
+  },
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  error: {
+    color: '#B42318',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  retryButton: {
+    height: 44,
+    paddingHorizontal: 24,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#222222',
+    justifyContent: 'center',
+  },
+  retryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#222222',
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  list: {
+    padding: 20,
+    paddingBottom: 30,
+    flexGrow: 1,
+  },
+  title: {
+    fontSize: 15,
+    color: '#555555',
+    marginBottom: 12,
+  },
+  columns: {
+    gap: 12,
+  },
+  // flexBasis 0 + minWidth 0: columns share the row equally instead of growing to fit content.
+  card: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    borderWidth: 1,
+    borderColor: '#CCCCCC',
+    borderRadius: 6,
+    padding: 10,
+    marginBottom: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  spacer: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: 0,
+  },
+  tiles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginBottom: 8,
+  },
+  tile: {
+    width: '48%',
+    aspectRatio: 1,
+    backgroundColor: '#E8E8E8',
+    borderWidth: 1,
+    borderColor: '#999999',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  tilePhoto: {
+    width: '100%',
+    height: '100%',
+  },
+  tileText: {
+    fontSize: 11,
+    color: '#666666',
+    textAlign: 'center',
+  },
+  outfitName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#222222',
+    marginBottom: 4,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  tag: {
+    maxWidth: '60%',
+    borderWidth: 1,
+    borderColor: '#333333',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+  },
+  tagText: {
+    fontSize: 11,
+    color: '#333333',
+  },
+  meta: {
+    fontSize: 12,
+    color: '#777777',
+  },
+  emptyBox: {
+    backgroundColor: '#F4F4F4',
+    borderWidth: 1,
+    borderColor: '#CCCCCC',
+    padding: 16,
+  },
+  emptyTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#333333',
+    marginBottom: 4,
+  },
+  emptyText: {
+    fontSize: 13,
+    color: '#555555',
+  },
+});
