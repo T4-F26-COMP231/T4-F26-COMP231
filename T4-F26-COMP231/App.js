@@ -32,7 +32,7 @@ export default function App() {
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
 
         <View style={styles.content}>
-          <ActiveScreen />
+          <ActiveScreen onNavigate={setActiveTab} />
         </View>
 
         <View style={styles.navigationContainer}>
