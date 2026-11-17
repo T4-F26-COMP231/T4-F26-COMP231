@@ -1,16 +1,17 @@
 import React, { Component, useState } from 'react';
-import { StyleSheet, Text, View, Image, Pressable } from "react-native";
+import { StyleSheet, Text, View, Image, Pressable, ScrollView } from "react-native";
 import  Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
+import WardrobeSummary from './WardrobeSummary';
 
 /* To do:
     match style more
     connect user to backend 
 */
 
-const Dashboard = () => {
+const Dashboard = ({ onNavigate }) => {
     return (
-        <View>
+        <ScrollView>
             <View style={styles.header}>
                 <Image source={Logo} style={styles.logoImg} />
                 <Text style={styles.username}>Alex Morgan</Text>
@@ -32,12 +33,9 @@ const Dashboard = () => {
                     <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
                 </Pressable>
             </View>
-            <View style={styles.linkView}>
-                <Text>Wardrobe - 12 Items</Text>
-                <Text>Generate Outfit / Saved Outfits</Text>
-                <Text>My account - alex.morgan@example.com</Text>
-            </View>
-        </View>
+            {/* US02 TSK02 – wardrobe summary and account shortcut */}
+            <WardrobeSummary onNavigate={onNavigate} />
+        </ScrollView>
     );
 }
 
@@ -115,14 +113,6 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: 'bold',
         color: '#363636'
-    },
-    linkView: {
-        flexDirection: 'column',
-        width: '90%',
-        paddingTop: 8,
-        color: '#363636',
-        fontWeight: 'bold',
-        margin: 'auto'
     }
 });
 

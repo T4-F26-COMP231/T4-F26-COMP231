@@ -38,4 +38,8 @@ Content-Type: application/json
 
 { "role": "Support", "permissions": ["ViewTickets"] }
 
+### US02 – Home Dashboard: wardrobe summary and account shortcut for Alex Morgan
+GET {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/summary
+Accept: application/json
+
 ###
