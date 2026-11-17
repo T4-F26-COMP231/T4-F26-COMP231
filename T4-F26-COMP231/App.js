@@ -20,6 +20,7 @@ const SCREENS = {
   outfits: SavedOutfits,
   account: AccountScreen,
   support: TicketSubmission,
+  users: UserDirectory,
 };
 
 export default function App() {
