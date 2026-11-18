@@ -42,4 +42,8 @@ Content-Type: application/json
 GET {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/summary
 Accept: application/json
 
+### US02 – Home Dashboard: today's outfit for Alex Morgan (cached for the day; date is the app's local date)
+GET {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/daily-outfit
+Accept: application/json
+
 ###

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using MyCombo.Api.Auth;
 using MyCombo.Api.Data;
+using MyCombo.Api.Recommendations;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,24 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         options.UseSqlServer(connectionString);
     }
 });
+
+// Daily outfits are cached for the day (US02): Azure Cache for Redis when a Redis connection
+// string is configured, otherwise an in-memory cache for local development and tests.
+var redisConnection = builder.Configuration.GetConnectionString("Redis");
+if (string.IsNullOrWhiteSpace(redisConnection))
+{
+    builder.Services.AddDistributedMemoryCache();
+}
+else
+{
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        options.Configuration = redisConnection;
+        options.InstanceName = "mycombo:";
+    });
+}
+builder.Services.AddSingleton<DailyOutfitCache>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddControllers()
     // Send enums as text, e.g. "role": "Admin" instead of "role": 2.
