@@ -53,3 +53,7 @@ local.properties
 /captures
 .externalNativeBuild
 .cxx
+
+# Playwright
+/test-results/
+/playwright-report/
