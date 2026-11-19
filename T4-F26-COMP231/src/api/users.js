@@ -40,3 +40,49 @@ export async function fetchUsers({ page = 1, pageSize = 20, token } = {}) {
 function withRole(user) {
   return { ...user, role: normalizeRole(user.role) };
 }
+
+// US79 – Sample profiles matching the API's sample data, used until the API URL is configured.
+const SAMPLE_PROFILES = {
+  1: { permissions: [], preferredStyles: [], totalItems: 7, savedOutfits: 2, openTickets: 0, totalTickets: 0 },
+  2: { permissions: ['ViewTickets', 'ReplyToTickets'], preferredStyles: [], totalItems: 0, savedOutfits: 0, openTickets: 0, totalTickets: 0 },
+  3: { permissions: ['ViewUsers', 'ManageAccounts', 'EditPermissions'], preferredStyles: [], totalItems: 0, savedOutfits: 0, openTickets: 0, totalTickets: 0 },
+  4: { permissions: [], preferredStyles: [], totalItems: 0, savedOutfits: 0, openTickets: 0, totalTickets: 0 },
+};
+const SAMPLE_MEMBER_SINCE = '2026-11-01T09:00:00Z';
+
+/**
+ * US79 – One user's read-only profile (admin only): account details, role, permissions,
+ * preferred styles and how much they use the app.
+ */
+export async function fetchUserProfile({ userId, token }) {
+  if (!API_URL) {
+    const user = SAMPLE_USERS.find((u) => u.id === userId);
+    if (!user) {
+      throw new Error('This user no longer exists.');
+    }
+    return withRole({ ...user, memberSince: SAMPLE_MEMBER_SINCE, ...SAMPLE_PROFILES[userId] });
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_URL}/api/admin/users/${userId}`, { headers: authHeaders(token) });
+  } catch {
+    throw new Error('Could not reach MyCombo. Check your connection and try again.');
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("You do not have permission to view this user's profile.");
+  }
+  if (response.status === 404) {
+    throw new Error('This user no longer exists.');
+  }
+  if (!response.ok) {
+    throw new Error(`Could not load this user's profile (HTTP ${response.status}).`);
+  }
+
+  const data = await response.json();
+  return withRole({
+    ...data,
+    permissions: data.permissions ?? [],
+    preferredStyles: data.preferredStyles ?? [],
+  });
+}
