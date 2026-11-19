@@ -5,6 +5,11 @@ GET {{MyCombo.Api_HostAddress}}/api/admin/users?page=1&pageSize=20
 X-User-Id: 3
 Accept: application/json
 
+### US79 – One user's profile (Alex Morgan), as the User Admin
+GET {{MyCombo.Api_HostAddress}}/api/admin/users/1
+X-User-Id: 3
+Accept: application/json
+
 ###
 
 ### US07 – save preferred styles for user 1
