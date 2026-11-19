@@ -4,15 +4,18 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import { fetchUsers } from '../api/users';
 import PermissionsPanel from './PermissionsPanel';
 import RoleBadge from './RoleBadge';
+import UserProfilePanel from './UserProfilePanel';
 
 // User directory for the User Admin console.
 // US77 – list of all app users; US70 – Role column (User, Support, Admin);
-// US82 – tap a user to edit their role and permissions.
+// US79 – tap a user to view their profile; US82 – edit their role and permissions from there.
 export default function UserDirectory() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
+  // Which panel is open for the selected user: 'profile' (US79) or 'permissions' (US82).
+  const [panel, setPanel] = useState('profile');
 
   useEffect(() => {
     fetchUsers()
@@ -21,14 +24,25 @@ export default function UserDirectory() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (selectedUser) {
+  if (selectedUser && panel === 'permissions') {
     return (
       <PermissionsPanel
         user={selectedUser}
+        onBack={() => setPanel('profile')}
+        onSaved={(updated) => {
+          setUsers((current) => current.map((u) => (u.id === updated.id ? { ...u, role: updated.role } : u)));
+          setSelectedUser((current) => ({ ...current, role: updated.role }));
+        }}
+      />
+    );
+  }
+  if (selectedUser) {
+    return (
+      // Opening it again (e.g. back from the permissions panel) reloads the profile.
+      <UserProfilePanel
+        user={selectedUser}
         onBack={() => setSelectedUser(null)}
-        onSaved={(updated) =>
-          setUsers((current) => current.map((u) => (u.id === updated.id ? { ...u, role: updated.role } : u)))
-        }
+        onEditPermissions={() => setPanel('permissions')}
       />
     );
   }
@@ -45,7 +59,7 @@ export default function UserDirectory() {
       keyExtractor={(user) => String(user.id)}
       ListHeaderComponent={HeaderRow}
       stickyHeaderIndices={[0]}
-      renderItem={({ item }) => <UserRow user={item} onPress={() => setSelectedUser(item)} />}
+      renderItem={({ item }) => <UserRow user={item} onPress={() => { setPanel('profile'); setSelectedUser(item); }} />}
       ListEmptyComponent={<Text style={styles.empty}>No users found.</Text>}
     />
   );
@@ -67,7 +81,7 @@ function UserRow({ user, onPress }) {
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityHint="Opens the user's role and permissions"
+      accessibilityHint="Opens the user's profile"
       testID={`user-row-${user.id}`}
     >
       <Text style={styles.nameCol} numberOfLines={1}>{user.displayName}</Text>
