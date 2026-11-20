@@ -13,13 +13,19 @@ const SAMPLE_USERS = [
   { id: 4, displayName: 'Chris Wong', email: 'chris@example.com', role: 'User' },
 ];
 
+// US71 – Accounts locked in the sample data (user id → when), until the API URL is configured.
+const sampleLockedAt = {};
+
 /**
  * Fetches one page of the user directory (admin only).
  * Each returned user has a normalized `role`: "User", "Support" or "Admin".
  */
 export async function fetchUsers({ page = 1, pageSize = 20, token } = {}) {
   if (!API_URL) {
-    return { users: SAMPLE_USERS.map(withRole), totalCount: SAMPLE_USERS.length };
+    return {
+      users: SAMPLE_USERS.map((u) => withRole({ ...u, isLocked: Boolean(sampleLockedAt[u.id]) })),
+      totalCount: SAMPLE_USERS.length,
+    };
   }
 
   const response = await fetch(
@@ -32,7 +38,7 @@ export async function fetchUsers({ page = 1, pageSize = 20, token } = {}) {
 
   const data = await response.json();
   return {
-    users: (data.items ?? []).map(withRole),
+    users: (data.items ?? []).map((u) => withRole({ ...u, isLocked: Boolean(u.isLocked) })),
     totalCount: data.totalCount ?? 0,
   };
 }
@@ -60,7 +66,12 @@ export async function fetchUserProfile({ userId, token }) {
     if (!user) {
       throw new Error('This user no longer exists.');
     }
-    return withRole({ ...user, memberSince: SAMPLE_MEMBER_SINCE, ...SAMPLE_PROFILES[userId] });
+    return withLock(withRole({
+      ...user,
+      memberSince: SAMPLE_MEMBER_SINCE,
+      ...SAMPLE_PROFILES[userId],
+      lockedAt: sampleLockedAt[userId] ?? null,
+    }));
   }
 
   let response;
@@ -80,9 +91,55 @@ export async function fetchUserProfile({ userId, token }) {
   }
 
   const data = await response.json();
-  return withRole({
+  return withLock(withRole({
     ...data,
     permissions: data.permissions ?? [],
     preferredStyles: data.preferredStyles ?? [],
-  });
+  }));
+}
+
+function withLock(user) {
+  const lockedAt = user.lockedAt ?? null;
+  return { ...user, lockedAt, isLocked: lockedAt !== null };
+}
+
+/**
+ * US71 – Locks an account (needs the Manage accounts permission). The user is signed out
+ * and cannot sign in until the account is unlocked. Returns { userId, isLocked, lockedAt }.
+ */
+export async function lockUser({ userId, token }) {
+  if (!API_URL) {
+    if (sampleLockedAt[userId]) {
+      throw new Error('This account is already locked.');
+    }
+    sampleLockedAt[userId] = new Date().toISOString();
+    return { userId, isLocked: true, lockedAt: sampleLockedAt[userId] };
+  }
+  return changeLock({ userId, token, action: 'lock' });
+}
+
+async function changeLock({ userId, token, action }) {
+  let response;
+  try {
+    response = await fetch(`${API_URL}/api/admin/users/${userId}/${action}`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    });
+  } catch {
+    throw new Error('Could not reach MyCombo. Check your connection and try again.');
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new Error(`You do not have permission to ${action} accounts.`);
+  }
+  if (response.status === 404) {
+    throw new Error('This user no longer exists.');
+  }
+  if (response.status === 400 || response.status === 409) {
+    // The API explains why, e.g. "You cannot lock your own account."
+    throw new Error((await response.text()) || `Could not ${action} this account.`);
+  }
+  if (!response.ok) {
+    throw new Error(`Could not ${action} this account (HTTP ${response.status}).`);
+  }
+  return response.json();
 }

@@ -52,3 +52,14 @@ GET {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/daily-outfit
 Accept: application/json
 
 ###
+
+### US71 – Lock Chris Wong's account, as the User Admin
+POST {{MyCombo.Api_HostAddress}}/api/admin/users/4/lock
+X-User-Id: 3
+
+### US71 – Sign-in check as Chris: 401 "Account locked" while the account is locked
+GET {{MyCombo.Api_HostAddress}}/api/auth/me
+X-User-Id: 4
+Accept: application/json
+
+###

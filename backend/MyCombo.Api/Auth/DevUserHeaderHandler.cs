@@ -33,6 +33,9 @@ public class DevUserHeaderHandler(
     public const string SchemeName = "DevUserHeader";
     public const string HeaderName = "X-User-Id";
 
+    public const string AccountLockedMessage = "This account is locked. Contact MyCombo support.";
+    private const string AccountLockedKey = "MyCombo.AccountLocked";
+
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Options.Enabled || !Request.Headers.TryGetValue(HeaderName, out var value))
@@ -47,11 +50,19 @@ public class DevUserHeaderHandler(
 
         var user = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.Id, u.Role, Permissions = u.Permissions.Select(p => p.Permission).ToList() })
+            .Select(u => new { u.Id, u.Role, u.LockedAt, Permissions = u.Permissions.Select(p => p.Permission).ToList() })
             .SingleOrDefaultAsync();
         if (user is null)
         {
             return AuthenticateResult.Fail("Unknown user.");
+        }
+
+        // US71 – a locked account cannot sign in. Checked on every request, so locking an
+        // account ends its active sessions straight away.
+        if (user.LockedAt is not null)
+        {
+            Context.Items[AccountLockedKey] = true;
+            return AuthenticateResult.Fail(AccountLockedMessage);
         }
 
         var claims = new List<Claim>
@@ -63,5 +74,21 @@ public class DevUserHeaderHandler(
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
         return AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName));
+    }
+
+    /// <summary>A locked account gets 401 with an "Account locked" message the app can show.</summary>
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        if (!Context.Items.ContainsKey(AccountLockedKey))
+        {
+            await base.HandleChallengeAsync(properties);
+            return;
+        }
+
+        Response.StatusCode = StatusCodes.Status401Unauthorized;
+        await Response.WriteAsJsonAsync(
+            new { title = "Account locked", detail = AccountLockedMessage, status = 401 },
+            options: null,
+            contentType: "application/problem+json");
     }
 }
