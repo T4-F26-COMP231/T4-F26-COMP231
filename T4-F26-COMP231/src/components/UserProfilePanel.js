@@ -1,12 +1,13 @@
 // US79 – View a user's profile (TSK01): read-only profile for the User Admin console,
 // loaded from GET /api/admin/users/{id} (TSK02).
 // US71 – Lock the account from here, so it cannot sign in while a problem is investigated.
+// US72 – Unlock a locked account from here, so the user can sign in again.
 
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { DEV_USER_ID } from '../api/auth';
-import { fetchUserProfile, lockUser } from '../api/users';
+import { fetchUserProfile, lockUser, unlockUser } from '../api/users';
 import { PERMISSION_INFO } from '../constants/permissions';
 import { STYLE_LABELS } from '../constants/styles';
 import LockedBadge from './LockedBadge';
@@ -43,14 +44,22 @@ export function initials(name) {
 export default function UserProfilePanel({ user, onBack, onEditPermissions, onLockChanged }) {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
+  // Confirms the last lock or unlock (US71, US72).
+  const [lockMessage, setLockMessage] = useState(null);
 
-  // The lock endpoints return { userId, isLocked, lockedAt }.
+  // The lock and unlock endpoints return { userId, isLocked, lockedAt }.
   const applyLock = (result) => {
     setProfile((current) => ({ ...current, isLocked: result.isLocked, lockedAt: result.lockedAt }));
+    setLockMessage(
+      result.isLocked
+        ? `${profile.displayName}'s account is locked. They have been signed out.`
+        : `${profile.displayName}'s account is unlocked. They can sign in again.`
+    );
     onLockChanged?.(result);
   };
 
   const load = () => {
+    setLockMessage(null);
     setError(null);
     setProfile(null);
     fetchUserProfile({ userId: user.id })
@@ -97,7 +106,12 @@ export default function UserProfilePanel({ user, onBack, onEditPermissions, onLo
         ) : (
           <>
             <ProfileDetails profile={profile} onEditPermissions={onEditPermissions} />
-            <AccountLock profile={profile} onChanged={applyLock} />
+            {lockMessage && <Text style={styles.status} testID="lock-message">{lockMessage}</Text>}
+            {profile.isLocked ? (
+              <AccountUnlock profile={profile} onChanged={applyLock} />
+            ) : (
+              <AccountLock profile={profile} onChanged={applyLock} />
+            )}
           </>
         )}
       </ScrollView>
@@ -168,11 +182,10 @@ function isOwnAccount(profile) {
 function AccountLock({ profile, onChanged }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
 
-  if (profile.isLocked || isOwnAccount(profile)) {
-    return message ? <Text style={styles.status}>{message}</Text> : null;
+  if (isOwnAccount(profile)) {
+    return null;
   }
 
   const lock = () => {
@@ -181,7 +194,6 @@ function AccountLock({ profile, onChanged }) {
     lockUser({ userId: profile.id })
       .then((result) => {
         setConfirming(false);
-        setMessage(`${profile.displayName}'s account is locked. They have been signed out.`);
         onChanged(result);
       })
       .catch((err) => setError(err.message))
@@ -192,7 +204,7 @@ function AccountLock({ profile, onChanged }) {
     return (
       <Pressable
         style={({ pressed }) => [styles.secondaryButton, styles.fullWidth, styles.dangerButton, pressed && styles.pressed]}
-        onPress={() => { setMessage(null); setConfirming(true); }}
+        onPress={() => setConfirming(true)}
         accessibilityRole="button"
         testID="lock-account"
       >
@@ -228,6 +240,40 @@ function AccountLock({ profile, onChanged }) {
         </Pressable>
       </View>
     </View>
+  );
+}
+
+/**
+ * US72 – Unlock button, shown only for locked accounts. Unlocking lets the user sign in again
+ * straight away, so it needs no confirmation step.
+ */
+function AccountUnlock({ profile, onChanged }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const unlock = () => {
+    setBusy(true);
+    setError(null);
+    unlockUser({ userId: profile.id })
+      .then(onChanged)
+      .catch((err) => setError(err.message))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <>
+      {error && <Text style={[styles.status, styles.error]}>{error}</Text>}
+      <Pressable
+        style={({ pressed }) => [styles.primaryButton, busy && styles.busy, pressed && styles.primaryPressed]}
+        onPress={unlock}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityState={{ busy }}
+        testID="unlock-account"
+      >
+        {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryButtonText}>Unlock account</Text>}
+      </Pressable>
+    </>
   );
 }
 
@@ -376,6 +422,21 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     color: '#344054',
     fontWeight: '600',
+  },
+  primaryButton: {
+    marginTop: 12,
+    minHeight: 48,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#363636',
+  },
+  primaryPressed: {
+    backgroundColor: '#1F1F1F',
+  },
+  primaryButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   dangerButton: {
     marginTop: 12,

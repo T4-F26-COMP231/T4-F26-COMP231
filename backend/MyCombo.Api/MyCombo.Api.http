@@ -62,4 +62,8 @@ GET {{MyCombo.Api_HostAddress}}/api/auth/me
 X-User-Id: 4
 Accept: application/json
 
+### US72 – Unlock Chris Wong's account, as the User Admin (then the sign-in check above succeeds)
+POST {{MyCombo.Api_HostAddress}}/api/admin/users/4/unlock
+X-User-Id: 3
+
 ###

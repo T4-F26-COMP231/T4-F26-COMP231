@@ -118,6 +118,21 @@ export async function lockUser({ userId, token }) {
   return changeLock({ userId, token, action: 'lock' });
 }
 
+/**
+ * US72 – Unlocks a locked account (needs the Manage accounts permission) so the user can
+ * sign in again. Returns { userId, isLocked, lockedAt }.
+ */
+export async function unlockUser({ userId, token }) {
+  if (!API_URL) {
+    if (!sampleLockedAt[userId]) {
+      throw new Error('This account is not locked.');
+    }
+    delete sampleLockedAt[userId];
+    return { userId, isLocked: false, lockedAt: null };
+  }
+  return changeLock({ userId, token, action: 'unlock' });
+}
+
 async function changeLock({ userId, token, action }) {
   let response;
   try {
