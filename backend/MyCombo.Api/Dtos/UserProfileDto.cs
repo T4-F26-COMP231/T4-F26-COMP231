@@ -17,4 +17,9 @@ public record UserProfileDto(
     int TotalItems,
     int SavedOutfits,
     int OpenTickets,
-    int TotalTickets);
+    int TotalTickets,
+    DateTime? LockedAt)
+{
+    /// <summary>US71 – a locked account cannot sign in.</summary>
+    public bool IsLocked => LockedAt is not null;
+}

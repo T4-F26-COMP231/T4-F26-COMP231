@@ -27,6 +27,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             user.Property(u => u.DisplayName).HasMaxLength(40);
             user.Property(u => u.Email).HasMaxLength(256);
             user.HasIndex(u => u.Email).IsUnique();
+            user.Ignore(u => u.IsLocked);
         });
 
         modelBuilder.Entity<ClothingItem>(item =>

@@ -35,7 +35,7 @@ public class AdminUsersController(AppDbContext db) : ControllerBase
         var items = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(u => new UserListItemDto(u.Id, u.DisplayName, u.Email, u.Role))
+            .Select(u => new UserListItemDto(u.Id, u.DisplayName, u.Email, u.Role, u.LockedAt != null))
             .ToListAsync();
 
         return Ok(new PagedResult<UserListItemDto>(items, totalCount, page, pageSize));
@@ -61,7 +61,8 @@ public class AdminUsersController(AppDbContext db) : ControllerBase
                 u.Items.Count,
                 u.Outfits.Count,
                 u.Tickets.Count(t => t.Status == TicketStatus.Open),
-                u.Tickets.Count))
+                u.Tickets.Count,
+                u.LockedAt))
             .SingleOrDefaultAsync();
         if (profile is null)
         {

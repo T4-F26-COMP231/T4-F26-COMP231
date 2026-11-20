@@ -14,6 +14,12 @@ public class User
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    // US71 – when a User Admin locked the account; null when it is not locked.
+    // A locked account cannot sign in (see DevUserHeaderHandler).
+    public DateTime? LockedAt { get; set; }
+
+    public bool IsLocked => LockedAt is not null;
+
     public List<ClothingItem> Items { get; set; } = [];
     public List<Outfit> Outfits { get; set; } = [];
     public List<SupportTicket> Tickets { get; set; } = [];

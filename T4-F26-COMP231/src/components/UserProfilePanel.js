@@ -1,12 +1,15 @@
 // US79 – View a user's profile (TSK01): read-only profile for the User Admin console,
 // loaded from GET /api/admin/users/{id} (TSK02).
+// US71 – Lock the account from here, so it cannot sign in while a problem is investigated.
 
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { fetchUserProfile } from '../api/users';
+import { DEV_USER_ID } from '../api/auth';
+import { fetchUserProfile, lockUser } from '../api/users';
 import { PERMISSION_INFO } from '../constants/permissions';
 import { STYLE_LABELS } from '../constants/styles';
+import LockedBadge from './LockedBadge';
 import RoleBadge from './RoleBadge';
 
 /** "1 Nov 2026" from an ISO date, or "Unknown" if it cannot be read. */
@@ -37,9 +40,15 @@ export function initials(name) {
   return letters.toUpperCase();
 }
 
-export default function UserProfilePanel({ user, onBack, onEditPermissions }) {
+export default function UserProfilePanel({ user, onBack, onEditPermissions, onLockChanged }) {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
+
+  // The lock endpoints return { userId, isLocked, lockedAt }.
+  const applyLock = (result) => {
+    setProfile((current) => ({ ...current, isLocked: result.isLocked, lockedAt: result.lockedAt }));
+    onLockChanged?.(result);
+  };
 
   const load = () => {
     setError(null);
@@ -70,7 +79,10 @@ export default function UserProfilePanel({ user, onBack, onEditPermissions }) {
             <Text style={styles.userName} numberOfLines={1}>{profile?.displayName ?? user.displayName}</Text>
             <Text style={styles.userEmail} numberOfLines={1}>{profile?.email ?? user.email}</Text>
           </View>
-          <RoleBadge role={profile?.role ?? user.role} />
+          <View style={styles.badges}>
+            <RoleBadge role={profile?.role ?? user.role} />
+            {(profile?.isLocked ?? user.isLocked) && <LockedBadge />}
+          </View>
         </View>
 
         {error ? (
@@ -83,7 +95,10 @@ export default function UserProfilePanel({ user, onBack, onEditPermissions }) {
         ) : !profile ? (
           <ActivityIndicator style={styles.loading} />
         ) : (
-          <ProfileDetails profile={profile} onEditPermissions={onEditPermissions} />
+          <>
+            <ProfileDetails profile={profile} onEditPermissions={onEditPermissions} />
+            <AccountLock profile={profile} onChanged={applyLock} />
+          </>
         )}
       </ScrollView>
     </View>
@@ -98,7 +113,13 @@ function ProfileDetails({ profile, onEditPermissions }) {
     <>
       <Section title="Account">
         <Field label="User ID" value={String(profile.id)} />
-        <Field label="Member since" value={formatMemberSince(profile.memberSince)} last />
+        <Field label="Member since" value={formatMemberSince(profile.memberSince)} />
+        <Field
+          label="Sign-in"
+          value={profile.isLocked ? `Locked on ${formatMemberSince(profile.lockedAt)}` : 'Allowed'}
+          testID="profile-sign-in"
+          last
+        />
       </Section>
 
       <Section title="Activity">
@@ -132,6 +153,81 @@ function ProfileDetails({ profile, onEditPermissions }) {
         </Pressable>
       )}
     </>
+  );
+}
+
+/** True when the profile is the signed-in admin's own account (they cannot lock it). */
+function isOwnAccount(profile) {
+  return DEV_USER_ID !== undefined && String(profile.id) === String(DEV_USER_ID);
+}
+
+/**
+ * US71 – Lock button with a confirmation step. Locking signs the user out straight away and
+ * blocks sign-in until the account is unlocked.
+ */
+function AccountLock({ profile, onChanged }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [error, setError] = useState(null);
+
+  if (profile.isLocked || isOwnAccount(profile)) {
+    return message ? <Text style={styles.status}>{message}</Text> : null;
+  }
+
+  const lock = () => {
+    setBusy(true);
+    setError(null);
+    lockUser({ userId: profile.id })
+      .then((result) => {
+        setConfirming(false);
+        setMessage(`${profile.displayName}'s account is locked. They have been signed out.`);
+        onChanged(result);
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setBusy(false));
+  };
+
+  if (!confirming) {
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.secondaryButton, styles.fullWidth, styles.dangerButton, pressed && styles.pressed]}
+        onPress={() => { setMessage(null); setConfirming(true); }}
+        accessibilityRole="button"
+        testID="lock-account"
+      >
+        <Text style={styles.dangerButtonText}>Lock account</Text>
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={styles.confirmBox} testID="lock-confirm">
+      <Text style={styles.confirmText}>
+        {`Lock ${profile.displayName}'s account? They will be signed out and cannot sign in until the account is unlocked.`}
+      </Text>
+      {error && <Text style={[styles.status, styles.error]}>{error}</Text>}
+      <View style={styles.confirmButtons}>
+        <Pressable
+          style={[styles.secondaryButton, styles.confirmButton]}
+          onPress={() => { setError(null); setConfirming(false); }}
+          disabled={busy}
+          accessibilityRole="button"
+        >
+          <Text style={styles.secondaryButtonText}>Cancel</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.dangerFilledButton, styles.confirmButton, busy && styles.busy]}
+          onPress={lock}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityState={{ busy }}
+          testID="lock-account-confirm"
+        >
+          {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.dangerFilledText}>Lock</Text>}
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -202,6 +298,10 @@ const styles = StyleSheet.create({
   avatarText: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+  badges: {
+    alignItems: 'flex-end',
+    gap: 4,
   },
   userText: {
     flex: 1,
@@ -276,6 +376,50 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     color: '#344054',
     fontWeight: '600',
+  },
+  dangerButton: {
+    marginTop: 12,
+    borderColor: '#FDA29B',
+  },
+  dangerButtonText: {
+    color: '#B42318',
+    fontWeight: '600',
+  },
+  confirmBox: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FECDCA',
+    backgroundColor: '#FEF3F2',
+  },
+  confirmText: {
+    color: '#101828',
+    lineHeight: 20,
+  },
+  confirmButtons: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  confirmButton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+  },
+  dangerFilledButton: {
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    backgroundColor: '#D92D20',
+  },
+  dangerFilledText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  busy: {
+    opacity: 0.7,
   },
   status: {
     marginTop: 12,
