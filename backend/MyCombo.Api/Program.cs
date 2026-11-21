@@ -1,10 +1,24 @@
 using System.Text.Json.Serialization;
+using Azure.Identity;
 using Microsoft.EntityFrameworkCore;
 using MyCombo.Api.Auth;
 using MyCombo.Api.Data;
 using MyCombo.Api.Recommendations;
+using MyCombo.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The Key Vault URI comes from an environement variable
+var weatherKeyVaultUri = builder.Configuration["WeatherKeyVaultUri"];
+
+if (!string.IsNullOrWhiteSpace(weatherKeyVaultUri))
+{
+    //DefaultAzureCredential uses Azure CLI locally and managed identity in Azure
+    builder.Configuration.AddAzureKeyVault(
+        new Uri(weatherKeyVaultUri),
+        new DefaultAzureCredential()
+    );
+}
 
 // Azure SQL when a connection string is configured; otherwise an in-memory
 // database with sample users so the API can be run locally without SQL Server.
@@ -49,6 +63,13 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddOpenApi();
+
+// WeatherAPI is called only by the backend.
+builder.Services.AddHttpClient<IWeatherService, WeatherService>(client =>
+{
+    client.BaseAddress = new Uri("https://api.weatherapi.com/v1/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 
 // Who is calling, and what they may do (US82). Until Entra is set up, development and tests
 // use the X-User-Id header (see DevUserHeaderHandler); elsewhere every protected endpoint returns 401.
