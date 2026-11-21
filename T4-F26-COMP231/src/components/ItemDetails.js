@@ -1,7 +1,7 @@
 //US12 - Assign Item Category (TSK01, TSK02)
 //US15 - Tag Item Fit (TSK01)
 //US14 - Tag an Item Pattern (TSK01)
-//US13 - Tag Item Colour (TSK01)
+//US13 - Tag Item Colour (TSK01, TSK02)
 import { saveItem } from '../api/items';
 import React, { useState } from 'react';
 import {
@@ -17,6 +17,10 @@ import {
 } from 'react-native';
 import Logo from '../../assets/MyComboLogo.png';
 import { COLOURS, DEFAULT_COLOUR } from '../constants/colours';
+
+// TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
+// User 1 is Alex Morgan in the API's sample data.
+const CURRENT_USER_ID = 1;
 
 const CATEGORIES = [
   'Top',
@@ -69,7 +73,9 @@ export default function ItemDetails() {
 
   const handleSave = async () => {
     const item = {
+        userId: CURRENT_USER_ID,
         category: category,
+        colour: colour,
         pattern: pattern,
         fit: fit,
     };
@@ -82,6 +88,8 @@ export default function ItemDetails() {
     }
 
     Alert.alert('Success', result.message);
+
+    // US13 (TSK02): the colour is stored with the item. Showing it on the item is waiting for the items system (wardrobe list and item details screens), which is not built yet.
 
     console.log('Category submitted:', result.data);
   };

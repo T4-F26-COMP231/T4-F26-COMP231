@@ -1,10 +1,9 @@
-// US13 – As a Regular User, I want to tag an item's colour so that outfits combine colours
-// that go together.
-// Note: Choose from a fixed colour list.
+// US13 – As a Regular User, I want to tag an item's colour so that outfits combine colours that go together.
 //
-// TSK01 – the colour dropdown on the add-item screen ("Classify your item").
-// Saving the colour and showing it on the item is TSK02.
+// Acceptance test (Test 1): Tag a shirt as "Navy" and save.
+// Expected outcome: The item shows the Navy colour tag.
 //
+// The add-item screen tags the colour with the Colour dropdown.
 // Uses the app's sample data (no API URL); nothing is saved in these tests.
 
 const { test, expect } = require('@playwright/test');

@@ -27,6 +27,9 @@ public class WardrobeController : ControllerBase
         if (!Enum.IsDefined(request.Category!.Value))
             return BadRequest(new { message = "Invalid category" });
 
+        if (!ItemColours.IsValid(request.Colour))
+            return BadRequest(new { message = "Invalid colour" });
+
         if (request.Fit.HasValue &&
             !Enum.IsDefined(request.Fit.Value))
             return BadRequest(new { message = "Invalid fit" });
