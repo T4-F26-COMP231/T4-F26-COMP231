@@ -338,10 +338,9 @@ export default function ItemDetails({ initialPhotoUri = null }) {
       {topError ? (
         <Animated.View
           style={[styles.topToastContainer, { opacity: topErrorOpacity }]}
-          testID="photo-upload-error"
           pointerEvents="none"
         >
-          <View style={styles.topToast}>
+          <View style={styles.topToast} testID="photo-upload-error">
             <Text style={styles.toastIcon}>⚠</Text>
             <Text style={styles.toastText}>{topError}</Text>
           </View>
@@ -703,7 +702,6 @@ export default function ItemDetails({ initialPhotoUri = null }) {
       {uploadStatus ? (
         <Animated.View
           style={[styles.bottomToastContainer, { opacity: toastOpacity }]}
-          testID="photo-upload-status"
           pointerEvents="none"
         >
           <View
@@ -713,6 +711,7 @@ export default function ItemDetails({ initialPhotoUri = null }) {
               uploadStatus.type === 'error' && styles.bottomToastError,
               uploadStatus.type === 'loading' && styles.bottomToastLoading,
             ]}
+            testID="photo-upload-status"
           >
             {uploadStatus.type === 'loading' && (
               <ActivityIndicator size="small" color="#FFFFFF" style={styles.toastSpinner} />
