@@ -9,7 +9,7 @@ const TodaysRec = () => {
     const [user, setUser] =  useState(1);
     const [style, setStyle] = useState('Workwear');
     const [outFit, setOutfit] = useState(generateOutfit(user, style));
-    
+
     useEffect(() => {
         setOutfit(generateOutfit(user, style));
         console.log(outFit);
@@ -20,6 +20,7 @@ const TodaysRec = () => {
             <ItemCard item={outFit.Top}/>
             <ItemCard item={outFit.Bottom} />
             <ItemCard item={outFit.Accessory} />
+            <ItemCard item={outFit.Footwear} />
         </View>
     );
 }
