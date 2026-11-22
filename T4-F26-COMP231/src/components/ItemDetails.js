@@ -1,8 +1,8 @@
-//US10 - Capture a photo with a device camera (TSK01)
+//US10 - Capture a photo with a device camera (TSK01) & Upload a photo (TSK02)
 //US12 - Assign Item Category (TSK01, TSK02)
 //US15 - Tag Item Fit (TSK01)
 //US14 - Tag an Item Pattern (TSK01)
-import { saveItem } from '../api/items';
+import { saveItem, uploadPhoto } from '../api/items';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -14,7 +14,9 @@ import {
   Pressable,
   StyleSheet,
   Image,
-  Platform
+  Platform,
+  ActivityIndicator,
+  Animated
 } from 'react-native';
 import { CameraView, Camera } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
@@ -63,7 +65,102 @@ export default function ItemDetails({ initialPhotoUri = null }) {
   const [photoUri, setPhotoUri] = useState(initialPhotoUri);
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [facing, setFacing] = useState('back');
+  const [isUploading, setIsUploading] = useState(false);
+  const [photoBlobUrl, setPhotoBlobUrl] = useState(null);
+  const [uploadStatus, setUploadStatus] = useState(null);
+  const [topError, setTopError] = useState(null);
   const cameraRef = useRef(null);
+  const toastTimeoutRef = useRef(null);
+  const toastOpacity = useRef(new Animated.Value(0)).current;
+  const topErrorTimeoutRef = useRef(null);
+  const topErrorOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+      }
+      if (topErrorTimeoutRef.current) {
+        clearTimeout(topErrorTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const showToast = (type, message, autoHideMs = 4000) => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+    setUploadStatus({ type, message });
+    toastOpacity.setValue(0);
+    Animated.timing(toastOpacity, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
+
+    if (autoHideMs > 0) {
+      toastTimeoutRef.current = setTimeout(() => {
+        Animated.timing(toastOpacity, {
+          toValue: 0,
+          duration: 400,
+          useNativeDriver: true,
+        }).start(() => {
+          setUploadStatus(null);
+        });
+      }, autoHideMs);
+    }
+  };
+
+  const hideToast = () => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+    Animated.timing(toastOpacity, {
+      toValue: 0,
+      duration: 250,
+      useNativeDriver: true,
+    }).start(() => {
+      setUploadStatus(null);
+    });
+  };
+
+  const showTopError = (message, autoHideMs = 4000) => {
+    if (topErrorTimeoutRef.current) {
+      clearTimeout(topErrorTimeoutRef.current);
+    }
+    setTopError(message);
+    topErrorOpacity.setValue(0);
+    Animated.timing(topErrorOpacity, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
+
+    if (autoHideMs > 0) {
+      topErrorTimeoutRef.current = setTimeout(() => {
+        Animated.timing(topErrorOpacity, {
+          toValue: 0,
+          duration: 400,
+          useNativeDriver: true,
+        }).start(() => {
+          setTopError(null);
+        });
+      }, autoHideMs);
+    }
+  };
+
+  const hideTopError = () => {
+    if (topErrorTimeoutRef.current) {
+      clearTimeout(topErrorTimeoutRef.current);
+    }
+    Animated.timing(topErrorOpacity, {
+      toValue: 0,
+      duration: 250,
+      useNativeDriver: true,
+    }).start(() => {
+      setTopError(null);
+    });
+  };
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -117,6 +214,9 @@ export default function ItemDetails({ initialPhotoUri = null }) {
         });
         if (photo && photo.uri) {
           setPhotoUri(photo.uri);
+          setPhotoBlobUrl(null);
+          hideToast();
+          hideTopError();
           setShowCameraModal(false);
         }
       } catch (error) {
@@ -148,7 +248,11 @@ export default function ItemDetails({ initialPhotoUri = null }) {
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        setPhotoUri(result.assets[0].uri);
+        const uri = result.assets[0].uri;
+        setPhotoUri(uri);
+        setPhotoBlobUrl(null);
+        hideToast();
+        hideTopError();
       }
     } catch (error) {
       console.error('Failed to upload photo:', error);
@@ -156,14 +260,67 @@ export default function ItemDetails({ initialPhotoUri = null }) {
     }
   };
 
+  const resetForm = () => {
+    setPhotoUri(null);
+    setPhotoBlobUrl(null);
+    setCategory('Top');
+    setPattern('Solid');
+    setFit('Regular');
+  };
+
+  const handleCancel = () => {
+    resetForm();
+    hideToast();
+    hideTopError();
+  };
+
   const handleSave = async () => {
-    const item = {
-        category: category,
-        pattern: pattern,
-        fit: fit,
+    if (!photoUri) {
+      showTopError('Please upload or take a photo first.');
+      return;
+    }
+    hideTopError();
+
+    const itemToSave = {
+      category: category,
+      pattern: pattern,
+      fit: fit,
+      photoUrl: photoBlobUrl || null,
     };
 
-    const result = await saveItem(item);
+    let finalPhotoUrl = photoBlobUrl;
+
+    // Upload photo to Blob Storage when saving if a photo was selected/captured
+    if (photoUri && !finalPhotoUrl) {
+      setIsUploading(true);
+      showToast('loading', 'Uploading photo to Blob Storage...', 0);
+      try {
+        const uploadRes = await uploadPhoto(photoUri);
+        if (uploadRes.success) {
+          finalPhotoUrl = uploadRes.photoUrl;
+          itemToSave.photoUrl = finalPhotoUrl;
+          showToast('success', 'Photo uploaded successfully!', 4000);
+          resetForm();
+        } else {
+          showToast('error', uploadRes.message || 'Upload failed', 4000);
+          Alert.alert('Upload failed', uploadRes.message || 'Could not upload photo.');
+          setIsUploading(false);
+          return;
+        }
+      } catch (err) {
+        console.error('Upload photo error:', err);
+        showToast('error', 'Upload failed', 4000);
+        Alert.alert('Upload error', 'Unable to connect to the server for photo upload.');
+        setIsUploading(false);
+        return;
+      } finally {
+        setIsUploading(false);
+      }
+    } else {
+      resetForm();
+    }
+
+    const result = await saveItem(itemToSave);
 
     if (!result.success) {
         Alert.alert('Validation error', result.message);
@@ -177,7 +334,20 @@ export default function ItemDetails({ initialPhotoUri = null }) {
 
   return (
     <View style={styles.container}>
-      
+      {/* Top Error Message Popup */}
+      {topError ? (
+        <Animated.View
+          style={[styles.topToastContainer, { opacity: topErrorOpacity }]}
+          testID="photo-upload-error"
+          pointerEvents="none"
+        >
+          <View style={styles.topToast}>
+            <Text style={styles.toastIcon}>⚠</Text>
+            <Text style={styles.toastText}>{topError}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
+
       <View style={styles.header}>
         <Image source={Logo} style={styles.logoImg} />
         <Text style={styles.username}>Alex Morgan</Text>
@@ -324,6 +494,10 @@ export default function ItemDetails({ initialPhotoUri = null }) {
             <TouchableOpacity
                 style={styles.cancelButton}
                 activeOpacity={0.7}
+                onPress={handleCancel}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel"
+                testID="cancel-item-button"
             >
                 <Text style={styles.cancelButtonText}>
                 Cancel
@@ -472,7 +646,7 @@ export default function ItemDetails({ initialPhotoUri = null }) {
         onRequestClose={() => setShowCameraModal(false)}
       >
         <View style={styles.cameraModalBackdrop}>
-          <View style={styles.cameraModalBox}>
+          <View style={styles.cameraModalBox} testID="camera-modal">
             <View style={styles.cameraModalHeader}>
               <Text style={styles.cameraModalTitle}>Take photo</Text>
               <TouchableOpacity
@@ -524,7 +698,33 @@ export default function ItemDetails({ initialPhotoUri = null }) {
           </View>
         </View>
       </Modal>
-      
+
+      {/* Bottom Popup Toast for Upload Message */}
+      {uploadStatus ? (
+        <Animated.View
+          style={[styles.bottomToastContainer, { opacity: toastOpacity }]}
+          testID="photo-upload-status"
+          pointerEvents="none"
+        >
+          <View
+            style={[
+              styles.bottomToast,
+              uploadStatus.type === 'success' && styles.bottomToastSuccess,
+              uploadStatus.type === 'error' && styles.bottomToastError,
+              uploadStatus.type === 'loading' && styles.bottomToastLoading,
+            ]}
+          >
+            {uploadStatus.type === 'loading' && (
+              <ActivityIndicator size="small" color="#FFFFFF" style={styles.toastSpinner} />
+            )}
+            {uploadStatus.type === 'success' && (
+              <Text style={styles.toastIcon}>✓</Text>
+            )}
+            <Text style={styles.toastText}>{uploadStatus.message}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
+
     </View>
   );
 }
@@ -616,6 +816,75 @@ const styles = StyleSheet.create({
   },
   uploadActionButtonText: {
     color: '#222222',
+  },
+  topToastContainer: {
+    position: 'absolute',
+    top: 16,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+  topToast: {
+    maxWidth: '85%',
+    borderRadius: 24,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#DC2626',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bottomToastContainer: {
+    position: 'absolute',
+    bottom: 24,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+  bottomToast: {
+    maxWidth: '85%',
+    borderRadius: 24,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bottomToastSuccess: {
+    backgroundColor: '#16A34A',
+  },
+  bottomToastLoading: {
+    backgroundColor: '#1F2937',
+  },
+  bottomToastError: {
+    backgroundColor: '#DC2626',
+  },
+  toastSpinner: {
+    marginRight: 8,
+  },
+  toastIcon: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+    marginRight: 8,
+  },
+  toastText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   cameraModalBackdrop: {
     flex: 1,
