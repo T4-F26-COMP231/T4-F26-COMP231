@@ -1,15 +1,23 @@
-import React, { Component, useState } from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View, Image, Pressable, ScrollView } from "react-native";
 import  Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
 import WardrobeSummary from './WardrobeSummary';
+import SaveOutfitDialog from './SaveOutfitDialog';
 
 /* To do:
     match style more
     connect user to backend 
 */
 
-const Dashboard = ({ onNavigate }) => {
+const Dashboard = ({ onNavigate, onSaveOutfit }) => {
+    const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
+
+    const handleSaveOutfit = (name) => {
+        setIsSaveDialogOpen(false);
+        onSaveOutfit?.(name);
+    };
+
     return (
         <ScrollView>
             <View style={styles.header}>
@@ -26,7 +34,12 @@ const Dashboard = ({ onNavigate }) => {
                 <ItemCard />
             </View>
             <View style={styles.buttonsContainer}>
-                <Pressable style={styles.button}>
+                <Pressable
+                    style={styles.button}
+                    onPress={() => setIsSaveDialogOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Save today's outfit"
+                >
                     <Text style={styles.buttonText}>Save today's outfit</Text>
                 </Pressable>
                 <Pressable style={styles.cancelButton}>
@@ -35,6 +48,13 @@ const Dashboard = ({ onNavigate }) => {
             </View>
             {/* US02 TSK02 – wardrobe summary and account shortcut */}
             <WardrobeSummary onNavigate={onNavigate} />
+
+            {/* US30 TSK01 – Save outfit dialog with a required name */}
+            <SaveOutfitDialog
+                visible={isSaveDialogOpen}
+                onClose={() => setIsSaveDialogOpen(false)}
+                onSave={handleSaveOutfit}
+            />
         </ScrollView>
     );
 }
