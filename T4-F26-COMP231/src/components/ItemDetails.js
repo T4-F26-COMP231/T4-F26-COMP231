@@ -1,7 +1,9 @@
 //US12 - Assign Item Category (TSK01, TSK02)
 //US15 - Tag Item Fit (TSK01)
 //US14 - Tag an Item Pattern (TSK01)
+//US18 - Remove a clothing item (TSK01)
 import { saveItem } from '../api/items';
+import ItemCard from './ItemCard';
 import React, { useState } from 'react';
 import {
   View,
@@ -40,6 +42,23 @@ const FITS = [
   'Loose',
 ];
 
+const SECTIONS = [
+  { key: 'Top', label: 'Tops' },
+  { key: 'Bottom', label: 'Bottoms' },
+  { key: 'Footwear', label: 'Footwear' },
+  { key: 'Accessory', label: 'Accessories' },
+];
+
+const DEFAULT_WARDROBE_ITEMS = [
+  { id: 1, name: 'White oxford shirt', category: 'Top', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
+  { id: 2, name: 'Grey crew-neck tee', category: 'Top', colour: 'Grey', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
+  { id: 3, name: 'Navy chinos', category: 'Bottom', colour: 'Navy', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
+  { id: 4, name: 'Dark jeans', category: 'Bottom', colour: 'Blue', pattern: 'Solid', fit: 'Slim', formality: 'Casual' },
+  { id: 5, name: 'Brown loafers', category: 'Footwear', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
+  { id: 6, name: 'White sneakers', category: 'Footwear', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
+  { id: 7, name: 'Brown leather belt', category: 'Accessory', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
+];
+
 function StaticField({ label, value, hint }) {
   return (
     <View style={styles.field}>
@@ -55,22 +74,63 @@ function StaticField({ label, value, hint }) {
   );
 }
 
-export default function ItemDetails() {
-  const [category, setCategory] = useState('Top');
+export default function ItemDetails({ item = null, onRemove, onCancel, initialMode = null }) {
+  const [viewMode, setViewMode] = useState(item || initialMode === 'form' ? 'form' : 'list');
+  const [selectedItem, setSelectedItem] = useState(item ?? null);
+  const [itemsList, setItemsList] = useState(DEFAULT_WARDROBE_ITEMS);
+
+  const [category, setCategory] = useState(item?.category || 'Top');
   const [showCategories, setShowCategories] = useState(false);
-  const [pattern, setPattern] = useState('Solid');
+  const [pattern, setPattern] = useState(item?.pattern || 'Solid');
   const [showPatterns, setShowPatterns] = useState(false);
-  const [fit, setFit] = useState('Regular');
+  const [fit, setFit] = useState(item?.fit || 'Regular');
   const [showFits, setShowFits] = useState(false);
+  const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState(null);
+  const [collapsedSections, setCollapsedSections] = useState([]);
+
+  const toggleSection = (key) => {
+    setCollapsedSections((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const handleSelectItem = (itm) => {
+    setSelectedItem(itm);
+    setCategory(itm.category || 'Top');
+    setPattern(itm.pattern || 'Solid');
+    setFit(itm.fit || 'Regular');
+    setViewMode('form');
+  };
+
+  const handleOpenAddItem = () => {
+    setSelectedItem(null);
+    setCategory('Top');
+    setPattern('Solid');
+    setFit('Regular');
+    setViewMode('form');
+  };
+
+  const handleBackToList = () => {
+    setSelectedItem(null);
+    setViewMode('list');
+    onCancel?.();
+  };
+
+  const handleConfirmRemove = () => {
+    setShowRemoveConfirm(false);
+    onRemove?.(selectedItem || item);
+  };
 
   const handleSave = async () => {
-    const item = {
+    const payload = {
+        name: selectedItem?.name || `${category} item`,
         category: category,
         pattern: pattern,
         fit: fit,
     };
 
-    const result = await saveItem(item);
+    const result = await saveItem(payload);
 
     if (!result.success) {
         Alert.alert('Validation error', result.message);
@@ -79,7 +139,25 @@ export default function ItemDetails() {
 
     Alert.alert('Success', result.message);
 
-    console.log('Category submitted:', result.data);
+    if (selectedItem) {
+      setItemsList((prev) =>
+        prev.map((i) => (i.id === selectedItem.id ? { ...i, category, pattern, fit } : i))
+      );
+    } else {
+      const newItem = {
+        id: result.data?.id || Date.now(),
+        name: `${category} item`,
+        category,
+        pattern,
+        fit,
+        colour: 'White',
+        formality: 'Casual',
+      };
+      setItemsList((prev) => [newItem, ...prev]);
+    }
+
+    setSelectedItem(null);
+    setViewMode('list');
   };
 
   return (
@@ -91,115 +169,275 @@ export default function ItemDetails() {
       </View>
 
       
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.title}>Classify your item</Text>
-
-        
-        <View style={styles.photoPlaceholder}>
-          <Text style={styles.photoText}>
-            Accepted camera photo
-          </Text>
-        </View>
-
-        {/* Item Category dropdown */}
-        <View style={styles.field}>
-          <Text style={styles.label}>Category</Text>
-
-          <TouchableOpacity
-            style={styles.select}
-            onPress={() => setShowCategories(true)}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Select category"
-          >
-            <Text style={styles.selectText}>{category}</Text>
-            <Text style={styles.arrow}>▾</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.hint}>
-            Top / Bottom / Footwear / Accessory
-          </Text>
-        </View>
-
-        {/* Provisional static fields for other item attributes */}
-        <StaticField
-          label="Colour"
-          value="White"
-        />
-
-        {/* Item pattern dropdown */}
-        <View style={styles.field}>
-          <Text style={styles.label}>Pattern</Text>
-
-          <TouchableOpacity
-            style={styles.select}
-            onPress={() => setShowPatterns(true)}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Select pattern"
-          >
-            <Text style={styles.selectText}>{pattern}</Text>
-            <Text style={styles.arrow}>▾</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.hint}>
-            e.g. Solid / Striped
-          </Text>
-        </View>
-
-        {/* Item Fit dropdown */}
-        <View style={styles.field}>
-          <Text style={styles.label}>Fit</Text>
-
-          <TouchableOpacity
-            style={styles.select}
-            onPress={() => setShowFits(true)}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Select fit"
-          >
-            <Text style={styles.selectText}>{fit}</Text>
-            <Text style={styles.arrow}>▾</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.hint}>
-            Slim / Regular / Loose
-          </Text>
-        </View>
-
-        {/* Provisional static fields for other item attributes */}
-        <StaticField
-          label="Formality"
-          value="Business casual"
-          hint="Casual / Business casual / Formal"
-        />
-
-        {/* Provisional static fields for buttons */}
-        <View style={styles.buttonContainer}>
-            <TouchableOpacity
-                style={styles.saveButton}
-                activeOpacity={0.7}
-                onPress={handleSave}
-            >
-                <Text style={styles.saveText}>
-                Save item
-                </Text>
-            </TouchableOpacity>
+      {viewMode === 'list' ? (
+        <>
+          <View style={styles.listHeaderRow}>
+            <View>
+              <Text style={styles.sectionTitle}>My Wardrobe</Text>
+              <Text style={styles.itemCountText}>
+                {itemsList.length} {itemsList.length === 1 ? 'item' : 'items'}
+              </Text>
+            </View>
 
             <TouchableOpacity
-                style={styles.cancelButton}
-                activeOpacity={0.7}
+              style={styles.addItemButton}
+              activeOpacity={0.7}
+              onPress={handleOpenAddItem}
+              accessibilityRole="button"
+              accessibilityLabel="Add item"
+              testID="add-item-button"
             >
-                <Text style={styles.cancelButtonText}>
-                Cancel
+              <Text style={styles.addItemButtonText}>+ Add item</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Category breakdown summary bar matching home dashboard */}
+          <View style={styles.categoriesSummaryRow}>
+            {SECTIONS.map((section) => {
+              const count = itemsList.filter(
+                (i) => (i.category || '').toLowerCase() === section.key.toLowerCase()
+              ).length;
+              const isSelected = selectedCategoryFilter === section.key;
+
+              return (
+                <TouchableOpacity
+                  key={section.key}
+                  style={[
+                    styles.categorySummaryCard,
+                    isSelected && styles.categorySummaryCardSelected,
+                  ]}
+                  onPress={() =>
+                    setSelectedCategoryFilter((current) =>
+                      current === section.key ? null : section.key
+                    )
+                  }
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${section.label}: ${count} items`}
+                  testID={`category-filter-${section.key.toLowerCase()}`}
+                >
+                  <Text
+                    style={[
+                      styles.categorySummaryCount,
+                      isSelected && styles.categorySummaryCountSelected,
+                    ]}
+                  >
+                    {count}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.categorySummaryLabel,
+                      isSelected && styles.categorySummaryLabelSelected,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {section.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {itemsList.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <Text style={styles.emptyTitle}>Your wardrobe is empty</Text>
+                <Text style={styles.emptyHint}>Tap "+ Add item" to add your first clothing item.</Text>
+              </View>
+            ) : (
+              (selectedCategoryFilter
+                ? SECTIONS.filter((s) => s.key === selectedCategoryFilter)
+                : SECTIONS
+              ).map((section) => {
+                const sectionItems = itemsList.filter(
+                  (i) => (i.category || '').toLowerCase() === section.key.toLowerCase()
+                );
+                if (sectionItems.length === 0) return null;
+
+                const isCollapsed = collapsedSections.includes(section.key);
+
+                return (
+                  <View key={section.key} style={styles.categorySection}>
+                    <TouchableOpacity
+                      style={styles.categoryHeaderRow}
+                      activeOpacity={0.7}
+                      onPress={() => toggleSection(section.key)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${section.label}, ${sectionItems.length} items. ${isCollapsed ? 'Minimized. Tap to expand' : 'Expanded. Tap to minimize'}`}
+                      testID={`toggle-section-${section.key.toLowerCase()}`}
+                    >
+                      <View style={styles.categoryHeaderLeft}>
+                        <Text style={styles.chevronToggle}>{isCollapsed ? '▸' : '▾'}</Text>
+                        <Text style={styles.categoryHeaderTitle}>{section.label}</Text>
+                      </View>
+                      <Text style={styles.categoryHeaderBadge}>
+                        {sectionItems.length}
+                      </Text>
+                    </TouchableOpacity>
+                    {!isCollapsed &&
+                      sectionItems.map((itm) => (
+                        <ItemCard
+                          key={itm.id}
+                          item={itm}
+                          onPress={() => handleSelectItem(itm)}
+                        />
+                      ))}
+                  </View>
+                );
+              })
+            )}
+          </ScrollView>
+        </>
+      ) : (
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.backRow}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={handleBackToList}
+              accessibilityRole="button"
+              accessibilityLabel="Back to wardrobe"
+              testID="back-to-wardrobe-button"
+            >
+              <Text style={styles.backButtonText}>‹ Back to wardrobe</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.title}>
+            {selectedItem ? `Item: ${selectedItem.name}` : 'Classify your item'}
+          </Text>
+
+          <View style={styles.photoPlaceholder}>
+            <Text style={styles.photoText}>
+              Accepted camera photo
+            </Text>
+          </View>
+
+          {/* Item Category dropdown */}
+          <View style={styles.field}>
+            <Text style={styles.label}>Category</Text>
+
+            <TouchableOpacity
+              style={styles.select}
+              onPress={() => setShowCategories(true)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Select category"
+            >
+              <Text style={styles.selectText}>{category}</Text>
+              <Text style={styles.arrow}>▾</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.hint}>
+              Top / Bottom / Footwear / Accessory
+            </Text>
+          </View>
+
+          {/* Provisional static fields for other item attributes */}
+          <StaticField
+            label="Colour"
+            value={selectedItem?.colour || "White"}
+          />
+
+          {/* Item pattern dropdown */}
+          <View style={styles.field}>
+            <Text style={styles.label}>Pattern</Text>
+
+            <TouchableOpacity
+              style={styles.select}
+              onPress={() => setShowPatterns(true)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Select pattern"
+            >
+              <Text style={styles.selectText}>{pattern}</Text>
+              <Text style={styles.arrow}>▾</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.hint}>
+              e.g. Solid / Striped
+            </Text>
+          </View>
+
+          {/* Item Fit dropdown */}
+          <View style={styles.field}>
+            <Text style={styles.label}>Fit</Text>
+
+            <TouchableOpacity
+              style={styles.select}
+              onPress={() => setShowFits(true)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Select fit"
+            >
+              <Text style={styles.selectText}>{fit}</Text>
+              <Text style={styles.arrow}>▾</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.hint}>
+              Slim / Regular / Loose
+            </Text>
+          </View>
+
+          {/* Provisional static fields for other item attributes */}
+          <StaticField
+            label="Formality"
+            value={selectedItem?.formality || "Business casual"}
+            hint="Casual / Business casual / Formal"
+          />
+
+          {/* Provisional static fields for buttons */}
+          <View style={styles.buttonContainer}>
+              <TouchableOpacity
+                  style={styles.saveButton}
+                  activeOpacity={0.7}
+                  onPress={handleSave}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save item"
+                  testID="save-item-button"
+              >
+                  <Text style={styles.saveText}>
+                  Save item
+                  </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                  style={styles.cancelButton}
+                  activeOpacity={0.7}
+                  onPress={handleBackToList}
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel"
+                  testID="cancel-item-button"
+              >
+                  <Text style={styles.cancelButtonText}>
+                  Cancel
+                  </Text>
+              </TouchableOpacity>
+          </View>
+
+          {selectedItem && (
+            <TouchableOpacity
+                style={styles.removeButton}
+                activeOpacity={0.7}
+                onPress={() => setShowRemoveConfirm(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Remove item"
+                testID="remove-item-button"
+            >
+                <Text style={styles.removeButtonText}>
+                Remove item
                 </Text>
             </TouchableOpacity>
-        </View>
-      </ScrollView>
+          )}
+        </ScrollView>
+      )}
 
       {/* Item Category dropdown */}
       <Modal
@@ -330,6 +568,65 @@ export default function ItemDetails() {
                 )}
               </TouchableOpacity>
             ))}
+          </View>
+        </View>
+      </Modal>
+      {/* Remove Item Confirmation Modal */}
+      <Modal
+        visible={showRemoveConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowRemoveConfirm(false)}
+        testID="remove-confirm-modal"
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowRemoveConfirm(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss confirmation"
+          />
+
+          <View
+            style={styles.modalContent}
+            accessibilityRole="alertdialog"
+            testID="remove-confirm-dialog"
+          >
+            <Text style={styles.modalTitle}>
+              Remove item?
+            </Text>
+
+            <Text style={styles.confirmDescription}>
+              {`Are you sure you want to remove ${(selectedItem || item)?.name ? `"${(selectedItem || item).name}"` : 'this clothing item'}? It will be removed from your wardrobe and future outfit suggestions.`}
+            </Text>
+
+            <View style={styles.confirmButtonContainer}>
+              <TouchableOpacity
+                style={styles.confirmCancelButton}
+                activeOpacity={0.7}
+                onPress={() => setShowRemoveConfirm(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel removal"
+                testID="cancel-remove-button"
+              >
+                <Text style={styles.confirmCancelButtonText}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.confirmRemoveButton}
+                activeOpacity={0.7}
+                onPress={handleConfirmRemove}
+                accessibilityRole="button"
+                accessibilityLabel="Confirm remove item"
+                testID="confirm-remove-button"
+              >
+                <Text style={styles.confirmRemoveButtonText}>
+                  Remove
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -485,6 +782,206 @@ const styles = StyleSheet.create({
   checkmark: {
     fontSize: 17,
     color: '#222222',
+    fontWeight: '700',
+  },
+  removeButton: {
+    height: 48,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DC2626',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  removeButtonText: {
+    color: '#DC2626',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  confirmDescription: {
+    fontSize: 14,
+    color: '#555555',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  confirmButtonContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  confirmCancelButton: {
+    flex: 1,
+    height: 44,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CCCCCC',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmCancelButtonText: {
+    color: '#333333',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  confirmRemoveButton: {
+    flex: 1,
+    height: 44,
+    backgroundColor: '#DC2626',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmRemoveButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  listHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#222222',
+  },
+  itemCountText: {
+    fontSize: 13,
+    color: '#666666',
+    marginTop: 2,
+  },
+  addItemButton: {
+    backgroundColor: '#222222',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addItemButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  listContent: {
+    paddingVertical: 8,
+  },
+  emptyContainer: {
+    padding: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 6,
+  },
+  emptyHint: {
+    fontSize: 13,
+    color: '#888888',
+    textAlign: 'center',
+  },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  backButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 4,
+    backgroundColor: '#F5F5F5',
+  },
+  backButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  categoriesSummaryRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+  },
+  categorySummaryCard: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  categorySummaryCardSelected: {
+    backgroundColor: '#EEF2F6',
+    borderColor: '#222222',
+  },
+  categorySummaryCount: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  categorySummaryCountSelected: {
+    color: '#222222',
+  },
+  categorySummaryLabel: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  categorySummaryLabelSelected: {
+    color: '#111827',
+    fontWeight: '600',
+  },
+  categorySection: {
+    marginBottom: 12,
+  },
+  categoryHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: '#F8F9FA',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#EEEEEE',
+  },
+  categoryHeaderTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#374151',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  categoryHeaderBadge: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#4B5563',
+    backgroundColor: '#E5E7EB',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  categoryHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  chevronToggle: {
+    fontSize: 16,
+    color: '#4B5563',
+    marginRight: 8,
     fontWeight: '700',
   },
 });
