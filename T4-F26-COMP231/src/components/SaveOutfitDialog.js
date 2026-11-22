@@ -5,6 +5,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,35 +13,63 @@ import {
 } from 'react-native';
 
 const MAX_NAME_LENGTH = 100;
+const MAX_TAG_LENGTH = 20;
 
 export default function SaveOutfitDialog({
   visible = false,
   onClose,
   onSave,
+  items = [],
+  existingNames = [],
   initialName = '',
+  initialTag = '',
 }) {
   const [name, setName] = useState(initialName);
+  const [tag, setTag] = useState(initialTag);
+  const [selectedItemIds, setSelectedItemIds] = useState([]);
   const [error, setError] = useState(null);
 
-  // Sync initialName when the dialog becomes visible or initialName changes
+  // Sync initial values and select everything by default when visible
   useEffect(() => {
     if (visible) {
       setName(initialName);
+      setTag(initialTag);
+      setSelectedItemIds(items.map((i) => i.id));
       setError(null);
     }
-  }, [visible, initialName]);
+  }, [visible, initialName, initialTag, items]);
 
   const handleClose = () => {
     setError(null);
     setName('');
+    setTag('');
+    setSelectedItemIds(items.map((i) => i.id));
     onClose?.();
   };
 
   const handleNameChange = (text) => {
     setName(text);
-    if (error && text.trim().length > 0) {
-      setError(null);
+    if (error) {
+      if (!text.trim()) {
+        setError('Outfit name is required');
+      } else if (existingNames.some((n) => n.trim().toLowerCase() === text.trim().toLowerCase())) {
+        setError('An outfit with this name already exists');
+      } else {
+        setError(null);
+      }
     }
+  };
+
+  const toggleItem = (itemId) => {
+    setSelectedItemIds((prev) => {
+      const next = prev.includes(itemId)
+        ? prev.filter((id) => id !== itemId)
+        : [...prev, itemId];
+      if (error && next.length > 0) {
+        setError(null);
+      }
+      return next;
+    });
   };
 
   const handleSave = () => {
@@ -50,7 +79,26 @@ export default function SaveOutfitDialog({
       return;
     }
 
-    onSave?.(trimmed);
+    // Disallow duplicate names (case-insensitive)
+    if (existingNames.some((n) => n.trim().toLowerCase() === trimmed.toLowerCase())) {
+      setError('An outfit with this name already exists');
+      return;
+    }
+
+    if (items.length > 0 && selectedItemIds.length === 0) {
+      setError('Select at least one item to include in the outfit');
+      return;
+    }
+
+    const trimmedTag = tag.trim() || null;
+    const selectedItems = items.filter((i) => selectedItemIds.includes(i.id));
+
+    onSave?.({
+      name: trimmed,
+      tag: trimmedTag,
+      itemIds: selectedItemIds,
+      items: selectedItems,
+    }, trimmedTag);
     handleClose();
   };
 
@@ -120,6 +168,71 @@ export default function SaveOutfitDialog({
             )}
           </View>
 
+          <View style={styles.inputContainer}>
+            <View style={styles.labelRow}>
+              <Text style={styles.label}>Tag (optional)</Text>
+            </View>
+
+            <TextInput
+              style={styles.input}
+              value={tag}
+              onChangeText={setTag}
+              placeholder="e.g. work, weekend, formal"
+              placeholderTextColor="#888888"
+              maxLength={MAX_TAG_LENGTH}
+              accessibilityLabel="Outfit tag"
+              testID="save-outfit-tag-input"
+              returnKeyType="done"
+              onSubmitEditing={handleSave}
+            />
+
+            <Text style={styles.charCount}>
+              {tag.length} / {MAX_TAG_LENGTH}
+            </Text>
+          </View>
+
+          {/* Included Items with checkboxes - all selected by default, click to uncheck */}
+          {items && items.length > 0 && (
+            <View style={styles.itemsSection}>
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>Include in outfit</Text>
+                <Text style={styles.itemsHint}>(uncheck to exclude)</Text>
+              </View>
+
+              <ScrollView style={styles.itemsScroll} nestedScrollEnabled>
+                <View style={styles.itemsList}>
+                  {items.map((item) => {
+                    const isChecked = selectedItemIds.includes(item.id);
+                    return (
+                      <Pressable
+                        key={item.id}
+                        style={[styles.itemRow, isChecked && styles.itemRowChecked]}
+                        onPress={() => toggleItem(item.id)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: isChecked }}
+                        accessibilityLabel={`${item.name || item.category}, ${isChecked ? 'included' : 'excluded'}`}
+                        testID={`item-checkbox-${item.id}`}
+                      >
+                        <View style={[styles.checkbox, isChecked && styles.checkboxChecked]}>
+                          {isChecked && <Text style={styles.checkmarkIcon}>✓</Text>}
+                        </View>
+                        <View style={styles.itemInfo}>
+                          <Text
+                            style={[styles.itemName, !isChecked && styles.itemTextUnchecked]}
+                            numberOfLines={1}
+                          >
+                            {item.name || item.category}
+                          </Text>
+                          <Text style={styles.itemCategory}>{item.category}</Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            </View>
+          )}
+
           <View style={styles.buttonsRow}>
             <Pressable
               style={({ pressed }) => [
@@ -185,11 +298,11 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 14,
     color: '#666666',
-    marginBottom: 20,
+    marginBottom: 16,
     lineHeight: 20,
   },
   inputContainer: {
-    marginBottom: 24,
+    marginBottom: 16,
   },
   labelRow: {
     flexDirection: 'row',
@@ -232,6 +345,81 @@ const styles = StyleSheet.create({
     color: '#888888',
     marginTop: 6,
     textAlign: 'right',
+  },
+  itemsSection: {
+    marginBottom: 20,
+  },
+  itemsHint: {
+    fontSize: 12,
+    color: '#888888',
+    marginLeft: 6,
+  },
+  itemsScroll: {
+    maxHeight: 180,
+  },
+  itemsList: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E5E5',
+    backgroundColor: '#FAFAFA',
+  },
+  itemRowChecked: {
+    borderColor: '#363636',
+    backgroundColor: '#F8F8F8',
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: '#CCCCCC',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  checkboxChecked: {
+    backgroundColor: '#363636',
+    borderColor: '#363636',
+  },
+  checkmarkIcon: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  itemInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  itemName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#222222',
+    flex: 1,
+  },
+  itemTextUnchecked: {
+    color: '#999999',
+    textDecorationLine: 'line-through',
+  },
+  itemCategory: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#666666',
+    backgroundColor: '#EEEEEE',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginLeft: 8,
   },
   buttonsRow: {
     flexDirection: 'row',
