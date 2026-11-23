@@ -26,6 +26,16 @@ Accept: application/json
 GET {{MyCombo.Api_HostAddress}}/api/users/1/outfits
 Accept: application/json
 
+### US30 – save a generated outfit for user 1 (Alex Morgan)
+POST {{MyCombo.Api_HostAddress}}/api/users/1/outfits
+Content-Type: application/json
+
+{
+  "name": "Summer Casual",
+  "tag": "weekend",
+  "itemIds": [2, 4, 6]
+}
+
 ###
 
 ### US82 – permissions each role can hold (as Jordan Patel, User Admin)
