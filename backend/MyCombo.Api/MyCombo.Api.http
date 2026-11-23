@@ -51,6 +51,10 @@ Accept: application/json
 GET {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/daily-outfit
 Accept: application/json
 
+### US41 – Replace today's outfit for Alex Morgan with a new suggestion
+POST {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/daily-outfit/replace
+Accept: application/json
+
 ###
 
 ### US71 – Lock Chris Wong's account, as the User Admin

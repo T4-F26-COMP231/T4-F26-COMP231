@@ -30,7 +30,24 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 <Text>Goog morning, Alex</Text>
                 <Text>Today's recommendation - Work</Text>                
             </View>
-            <TodaysRec key={regenerateKey} />
+            <View style={styles.reccomended} testID="daily-outfit-container">
+                {loading && !outfit ? (
+                    <ActivityIndicator style={{ padding: 24 }} />
+                ) : items.length > 0 ? (
+                    items.map((item) => (
+                        <ItemCard key={item.id} item={item} />
+                    ))
+                ) : (
+                    <>
+                        <ItemCard />
+                        <ItemCard />
+                        <ItemCard />
+                    </>
+                )}
+            </View>
+            {error && (
+                <Text style={styles.errorText}>{error}</Text>
+            )}
             <View style={styles.buttonsContainer}>
                 <Pressable
                     style={styles.button}
@@ -40,8 +57,23 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 >
                     <Text style={styles.buttonText}>Save today's outfit</Text>
                 </Pressable>
-                <Pressable style={styles.cancelButton} onPress={() => setRegenerateKey(prev => prev + 1)}>
-                    <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
+                <Pressable
+                    style={({ pressed }) => [
+                        styles.cancelButton,
+                        pressed && !replacing && styles.cancelButtonPressed,
+                        replacing && styles.buttonDisabled,
+                    ]}
+                    onPress={handleReplace}
+                    disabled={replacing}
+                    accessibilityRole="button"
+                    accessibilityLabel="Replace Suggestion"
+                    testID="replace-outfit-button"
+                >
+                    {replacing ? (
+                        <ActivityIndicator color="#363636" size="small" />
+                    ) : (
+                        <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
+                    )}
                 </Pressable>
             </View>
             {/* US02 TSK02 – wardrobe summary and account shortcut */}
@@ -116,6 +148,12 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         padding: 8
     },
+    cancelButtonPressed: {
+        backgroundColor: '#F2F4F7',
+    },
+    buttonDisabled: {
+        opacity: 0.6,
+    },
     buttonsContainer: {
         flexDirection: 'column',
         alignItems: 'center'
@@ -129,7 +167,13 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: 'bold',
         color: '#363636'
-    }
+    },
+    errorText: {
+        color: '#B42318',
+        textAlign: 'center',
+        marginTop: 8,
+        paddingHorizontal: 16,
+    },
 });
 
 export default Dashboard;
