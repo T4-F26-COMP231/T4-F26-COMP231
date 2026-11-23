@@ -589,7 +589,6 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
 
           <View
             style={styles.modalContent}
-            accessibilityRole="alertdialog"
             testID="remove-confirm-dialog"
           >
             <Text style={styles.modalTitle}>
