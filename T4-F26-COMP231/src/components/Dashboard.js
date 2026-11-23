@@ -1,62 +1,24 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, Image, Pressable, ScrollView, ActivityIndicator } from "react-native";
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, Image, Pressable, ScrollView } from "react-native";
 import  Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
 import TodaysRec from './TodaysRec';
 import WardrobeSummary from './WardrobeSummary';
-import { fetchDailyOutfit, replaceDailyOutfit } from '../api/dashboard';
+import SaveOutfitDialog from './SaveOutfitDialog';
 
 /* To do:
     match style more
     connect user to backend 
 */
 
-const Dashboard = ({ onNavigate, userId = 1 }) => {
-    const [outfit, setOutfit] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [replacing, setReplacing] = useState(false);
-    const [error, setError] = useState(null);
+const Dashboard = ({ onNavigate, onSaveOutfit }) => {
+    const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
+    const [regenerateKey, setRegenerateKey] = useState(0);
 
-    useEffect(() => {
-        let active = true;
-        setLoading(true);
-        fetchDailyOutfit({ userId })
-            .then((data) => {
-                if (active) {
-                    setOutfit(data);
-                }
-            })
-            .catch((err) => {
-                if (active) {
-                    setError(err.message);
-                }
-            })
-            .finally(() => {
-                if (active) {
-                    setLoading(false);
-                }
-            });
-
-        return () => {
-            active = false;
-        };
-    }, [userId]);
-
-    const handleReplace = async () => {
-        if (replacing) return;
-        setReplacing(true);
-        setError(null);
-        try {
-            const newOutfit = await replaceDailyOutfit({ userId });
-            setOutfit(newOutfit);
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setReplacing(false);
-        }
+    const handleSaveOutfit = (name) => {
+        setIsSaveDialogOpen(false);
+        onSaveOutfit?.(name);
     };
-
-    const items = outfit?.items ?? [];
 
     return (
         <ScrollView>
@@ -87,7 +49,12 @@ const Dashboard = ({ onNavigate, userId = 1 }) => {
                 <Text style={styles.errorText}>{error}</Text>
             )}
             <View style={styles.buttonsContainer}>
-                <Pressable style={styles.button}>
+                <Pressable
+                    style={styles.button}
+                    onPress={() => setIsSaveDialogOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Save today's outfit"
+                >
                     <Text style={styles.buttonText}>Save today's outfit</Text>
                 </Pressable>
                 <Pressable
@@ -111,6 +78,13 @@ const Dashboard = ({ onNavigate, userId = 1 }) => {
             </View>
             {/* US02 TSK02 – wardrobe summary and account shortcut */}
             <WardrobeSummary onNavigate={onNavigate} />
+
+            {/* US30 TSK01 – Save outfit dialog with a required name */}
+            <SaveOutfitDialog
+                visible={isSaveDialogOpen}
+                onClose={() => setIsSaveDialogOpen(false)}
+                onSave={handleSaveOutfit}
+            />
         </ScrollView>
     );
 }
