@@ -110,4 +110,101 @@ export const saveItem = async (item) => {
       message: 'Unable to connect to the server.',
     };
   }
-}
+};
+
+/**
+ * US18 TSK02 - Delete a clothing item and its photo through the API.
+ * @param {number|string} itemId - The ID of the item to delete.
+ * @param {number} [userId] - Optional user ID.
+ * @returns {Promise<{ success: boolean, message?: string }>}
+ */
+export const deleteItem = async (itemId, userId) => {
+  if (!itemId) {
+    return {
+      success: false,
+      message: 'Item ID is required for deletion.',
+    };
+  }
+
+  if (!API_URL) {
+    return {
+      success: true,
+      message: 'Item deleted (sample mode).',
+    };
+  }
+
+  try {
+    const url = userId
+      ? `${API_URL.replace(/\/+$/, '')}/api/users/${userId}/wardrobe/${itemId}`
+      : `${API_URL.replace(/\/+$/, '')}/api/wardrobe/${itemId}`;
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+    });
+
+    if (!response.ok) {
+      let errorMessage = 'Failed to delete item.';
+      try {
+        const errorData = await response.json();
+        if (errorData?.message) {
+          errorMessage = errorData.message;
+        }
+      } catch {
+        // Response body might not be JSON
+      }
+      return {
+        success: false,
+        message: errorMessage,
+      };
+    }
+
+    return {
+      success: true,
+      message: 'Item and its photo deleted successfully.',
+    };
+  } catch (error) {
+    console.error('Wardrobe delete API error:', error);
+    return {
+      success: false,
+      message: 'Unable to connect to the server.',
+    };
+  }
+};
+
+/**
+ * Fetch all wardrobe items for a user.
+ * @param {number} [userId] - Optional user ID.
+ * @returns {Promise<{ success: boolean, data?: Array, message?: string }>}
+ */
+export const fetchWardrobeItems = async (userId) => {
+  if (!API_URL) {
+    return {
+      success: true,
+      data: null,
+    };
+  }
+
+  try {
+    const query = userId ? `?userId=${userId}` : '';
+    const response = await fetch(`${API_URL.replace(/\/+$/, '')}/api/wardrobe${query}`);
+
+    if (!response.ok) {
+      return {
+        success: false,
+        message: 'Failed to fetch wardrobe items.',
+      };
+    }
+
+    const data = await response.json();
+    return {
+      success: true,
+      data,
+    };
+  } catch (error) {
+    console.error('Wardrobe fetch API error:', error);
+    return {
+      success: false,
+      message: 'Unable to connect to the server.',
+    };
+  }
+};

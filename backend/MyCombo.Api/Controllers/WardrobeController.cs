@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MyCombo.Api.Data;
 using MyCombo.Api.Dtos;
 using MyCombo.Api.Models;
+using MyCombo.Api.Services;
 
 namespace MyCombo.Api.Controllers;
 
@@ -11,10 +12,64 @@ namespace MyCombo.Api.Controllers;
 public class WardrobeController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly IBlobStorageService _blobStorageService;
 
-    public WardrobeController(AppDbContext context)
+    public WardrobeController(AppDbContext context, IBlobStorageService blobStorageService)
     {
         _context = context;
+        _blobStorageService = blobStorageService;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetItems([FromQuery] int? userId, CancellationToken ct = default)
+    {
+        var query = _context.ClothingItems.AsNoTracking();
+        if (userId.HasValue)
+        {
+            query = query.Where(i => i.UserId == userId.Value);
+        }
+
+        var items = await query
+            .OrderByDescending(i => i.CreatedAt)
+            .ThenByDescending(i => i.Id)
+            .Select(i => new
+            {
+                i.Id,
+                i.UserId,
+                i.Name,
+                i.PhotoUrl,
+                Category = i.Category.ToString(),
+                i.Colour,
+                i.Pattern,
+                Fit = i.Fit.HasValue ? i.Fit.Value.ToString() : null,
+                Formality = i.Formality.HasValue ? i.Formality.Value.ToString() : null,
+                i.CreatedAt
+            })
+            .ToListAsync(ct);
+
+        return Ok(items);
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(int id, CancellationToken ct = default)
+    {
+        var item = await _context.ClothingItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (item == null)
+            return NotFound(new { message = "Item not found" });
+
+        return Ok(new
+        {
+            item.Id,
+            item.UserId,
+            item.Name,
+            item.PhotoUrl,
+            Category = item.Category.ToString(),
+            item.Colour,
+            item.Pattern,
+            Fit = item.Fit.HasValue ? item.Fit.Value.ToString() : null,
+            Formality = item.Formality.HasValue ? item.Formality.Value.ToString() : null,
+            item.CreatedAt
+        });
     }
 
     [HttpPost]
@@ -43,7 +98,7 @@ public class WardrobeController : ControllerBase
 
         var item = new ClothingItem
         {
-            UserId = request.UserId.Value,
+            UserId = request.UserId!.Value,
             Name = request.Name,
             PhotoUrl = request.PhotoUrl,
             Category = request.Category.Value,
@@ -67,5 +122,37 @@ public class WardrobeController : ControllerBase
             item.Fit,
             item.Formality
         });
+    }
+
+    /// <summary>US18 TSK02 – Delete clothing item and its photo.</summary>
+    [HttpDelete("{id:int}")]
+    [HttpDelete("/api/users/{userId:int}/wardrobe/{id:int}")]
+    public async Task<IActionResult> Delete(int id, int? userId = null, CancellationToken cancellationToken = default)
+    {
+        var item = await _context.ClothingItems
+            .FirstOrDefaultAsync(i => i.Id == id && (!userId.HasValue || i.UserId == userId.Value), cancellationToken);
+
+        if (item == null)
+        {
+            return NotFound(new { message = "Item not found" });
+        }
+
+        // Delete photo from Blob Storage if present
+        if (!string.IsNullOrWhiteSpace(item.PhotoUrl))
+        {
+            await _blobStorageService.DeleteAsync(item.PhotoUrl, cancellationToken);
+        }
+
+        // Explicitly clean up related outfit items and wear logs (cascading delete)
+        var outfitItems = _context.OutfitItems.Where(oi => oi.ClothingItemId == id);
+        _context.OutfitItems.RemoveRange(outfitItems);
+
+        var wearLogs = _context.WearLog.Where(w => w.ClothingItemId == id);
+        _context.WearLog.RemoveRange(wearLogs);
+
+        _context.ClothingItems.Remove(item);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return Ok(new { message = "Item and its photo deleted successfully", id = item.Id });
     }
 }

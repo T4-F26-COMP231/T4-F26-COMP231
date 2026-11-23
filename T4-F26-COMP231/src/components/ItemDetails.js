@@ -1,10 +1,10 @@
 //US12 - Assign Item Category (TSK01, TSK02)
 //US15 - Tag Item Fit (TSK01)
 //US14 - Tag an Item Pattern (TSK01)
-//US18 - Remove a clothing item (TSK01)
-import { saveItem } from '../api/items';
+//US18 - Remove a clothing item (TSK01, TSK02)
+import { saveItem, deleteItem, fetchWardrobeItems } from '../api/items';
 import ItemCard from './ItemCard';
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Alert,
@@ -14,7 +14,8 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Image
+  Image,
+  Animated,
 } from 'react-native';
 import Logo from '../../assets/MyComboLogo.png';
 
@@ -88,6 +89,56 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState(null);
   const [collapsedSections, setCollapsedSections] = useState([]);
+  const [toastMessage, setToastMessage] = useState(null);
+  const toastTimeoutRef = useRef(null);
+  const toastOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const showToast = (message, autoHideMs = 4000) => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+    setToastMessage(message);
+    toastOpacity.setValue(0);
+    Animated.timing(toastOpacity, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
+
+    if (autoHideMs > 0) {
+      toastTimeoutRef.current = setTimeout(() => {
+        Animated.timing(toastOpacity, {
+          toValue: 0,
+          duration: 400,
+          useNativeDriver: true,
+        }).start(() => {
+          setToastMessage(null);
+        });
+      }, autoHideMs);
+    }
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadItems() {
+      const res = await fetchWardrobeItems();
+      if (isMounted && res?.success && Array.isArray(res.data) && res.data.length > 0) {
+        setItemsList(res.data);
+      }
+    }
+    loadItems();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const toggleSection = (key) => {
     setCollapsedSections((prev) =>
@@ -117,9 +168,25 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     onCancel?.();
   };
 
-  const handleConfirmRemove = () => {
+  const handleConfirmRemove = async () => {
+    const toRemove = selectedItem || item;
     setShowRemoveConfirm(false);
-    onRemove?.(selectedItem || item);
+
+    if (!toRemove) return;
+
+    if (toRemove.id) {
+      const result = await deleteItem(toRemove.id);
+      if (!result.success) {
+        Alert.alert('Error', result.message || 'Failed to remove item.');
+        return;
+      }
+    }
+
+    setItemsList((prev) => prev.filter((i) => i.id !== toRemove.id));
+    onRemove?.(toRemove);
+    setSelectedItem(null);
+    setViewMode('list');
+    showToast(toRemove.name ? `"${toRemove.name}" removed from wardrobe.` : 'Item removed from wardrobe.');
   };
 
   const handleSave = async () => {
@@ -629,7 +696,20 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
           </View>
         </View>
       </Modal>
-      
+
+      {/* Green Toast notification for deleted item with fade in and out */}
+      {toastMessage ? (
+        <Animated.View
+          style={[styles.bottomToastContainer, { opacity: toastOpacity }]}
+          testID="deleted-item-status"
+          pointerEvents="none"
+        >
+          <View style={styles.bottomToast}>
+            <Text style={styles.toastIcon}>✓</Text>
+            <Text style={styles.toastText}>{toastMessage}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
@@ -982,5 +1062,40 @@ const styles = StyleSheet.create({
     color: '#4B5563',
     marginRight: 8,
     fontWeight: '700',
+  },
+  bottomToastContainer: {
+    position: 'absolute',
+    bottom: 24,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+  bottomToast: {
+    maxWidth: '85%',
+    borderRadius: 24,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#16A34A',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  toastIcon: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+    marginRight: 8,
+  },
+  toastText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });
