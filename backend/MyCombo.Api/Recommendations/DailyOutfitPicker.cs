@@ -24,13 +24,15 @@ public static class DailyOutfitPicker
     /// </list>
     /// </summary>
     /// <param name="lastWorn">The last date each item was worn; items never worn are left out.</param>
+    /// <param name="excludeItemIds">Optional item IDs to avoid (e.g. from a replaced outfit in US41).</param>
     /// <returns>The chosen items, or the required categories the wardrobe has no item in.</returns>
     public static (IReadOnlyList<ClothingItem> Items, IReadOnlyList<ItemCategory> Missing) Pick(
         IReadOnlyCollection<ClothingItem> wardrobe,
         IReadOnlyCollection<ItemStyle> preferredStyles,
         IReadOnlyDictionary<int, DateOnly> lastWorn,
         int userId,
-        DateOnly date)
+        DateOnly date,
+        IReadOnlyCollection<int>? excludeItemIds = null)
     {
         var missing = RequiredCategories
             .Where(c => wardrobe.All(i => i.Category != c))
@@ -45,10 +47,23 @@ public static class DailyOutfitPicker
         var chosen = new List<ClothingItem>();
         foreach (var category in Enum.GetValues<ItemCategory>())
         {
-            var candidates = preferred.Where(i => i.Category == category).ToList();
+            var candidates = preferred
+                .Where(i => i.Category == category && !(excludeItemIds?.Contains(i.Id) ?? false))
+                .ToList();
             if (candidates.Count == 0)
             {
-                candidates = wardrobe.Where(i => i.Category == category).ToList();
+                candidates = wardrobe
+                    .Where(i => i.Category == category && !(excludeItemIds?.Contains(i.Id) ?? false))
+                    .ToList();
+            }
+            // Fall back to original candidates if all items in this category were excluded
+            if (candidates.Count == 0)
+            {
+                candidates = preferred.Where(i => i.Category == category).ToList();
+                if (candidates.Count == 0)
+                {
+                    candidates = wardrobe.Where(i => i.Category == category).ToList();
+                }
             }
             if (candidates.Count == 0)
             {

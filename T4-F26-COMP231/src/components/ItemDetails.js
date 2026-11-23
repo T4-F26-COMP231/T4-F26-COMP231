@@ -1,3 +1,4 @@
+//US10 - Capture a photo with a device camera (TSK01) & Upload a photo (TSK02)
 //US12 - Assign Item Category (TSK01, TSK02)
 //US15 - Tag Item Fit (TSK01)
 //US14 - Tag an Item Pattern (TSK01)
@@ -14,9 +15,19 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Image
+  Image,
+  Platform,
+  ActivityIndicator,
+  Animated
 } from 'react-native';
+import { CameraView, Camera } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import Logo from '../../assets/MyComboLogo.png';
+import { COLOURS, DEFAULT_COLOUR } from '../constants/colours';
+
+// TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
+// User 1 is Alex Morgan in the API's sample data.
+const CURRENT_USER_ID = 1;
 
 const CATEGORIES = [
   'Top',
@@ -122,6 +133,93 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     onRemove?.(selectedItem || item);
   };
 
+  const handleOpenCameraButton = async () => {
+    try {
+      if (Platform.OS !== 'web') {
+        const permission = await Camera.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert(
+            'Camera permission required',
+            'Please allow camera access to take a photo of your clothing item.'
+          );
+          return;
+        }
+      }
+      setShowCameraModal(true);
+    } catch (error) {
+      console.error('Error requesting camera permission:', error);
+      setShowCameraModal(true);
+    }
+  };
+
+  const handleCapturePicture = async () => {
+    if (cameraRef.current) {
+      try {
+        const photo = await cameraRef.current.takePictureAsync({
+          quality: 0.8,
+        });
+        if (photo && photo.uri) {
+          setPhotoUri(photo.uri);
+          setPhotoBlobUrl(null);
+          hideToast();
+          hideTopError();
+          setShowCameraModal(false);
+        }
+      } catch (error) {
+        console.error('Failed to capture picture:', error);
+        Alert.alert('Capture failed', 'Could not take photo. Please try again.');
+      }
+    }
+  };
+
+  const handleFlipCamera = () => {
+    setFacing((prev) => (prev === 'back' ? 'front' : 'back'));
+  };
+
+  const handleUploadPhoto = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert(
+          'Photo library permission required',
+          'Please allow photo library access to upload a photo of your clothing item.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const uri = result.assets[0].uri;
+        setPhotoUri(uri);
+        setPhotoBlobUrl(null);
+        hideToast();
+        hideTopError();
+      }
+    } catch (error) {
+      console.error('Failed to upload photo:', error);
+      Alert.alert('Upload failed', 'Could not select photo. Please try again.');
+    }
+  };
+
+  const resetForm = () => {
+    setPhotoUri(null);
+    setPhotoBlobUrl(null);
+    setCategory('Top');
+    setPattern('Solid');
+    setFit('Regular');
+  };
+
+  const handleCancel = () => {
+    resetForm();
+    hideToast();
+    hideTopError();
+  };
+
   const handleSave = async () => {
     const payload = {
         name: selectedItem?.name || `${category} item`,
@@ -162,7 +260,19 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
 
   return (
     <View style={styles.container}>
-      
+      {/* Top Error Message Popup */}
+      {topError ? (
+        <Animated.View
+          style={[styles.topToastContainer, { opacity: topErrorOpacity }]}
+          pointerEvents="none"
+        >
+          <View style={styles.topToast} testID="photo-upload-error">
+            <Text style={styles.toastIcon}>⚠</Text>
+            <Text style={styles.toastText}>{topError}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
+
       <View style={styles.header}>
         <Image source={Logo} style={styles.logoImg} />
         <Text style={styles.username}>Alex Morgan</Text>
@@ -479,6 +589,57 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
         </View>
       </Modal>
 
+      {/* Item Colour dropdown */}
+      <Modal
+        visible={showColours}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowColours(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowColours(false)}
+          />
+
+          <ScrollView
+            style={[
+              styles.modalContent,
+              {
+                maxHeight: 360,
+                flexGrow: 0,
+              },
+            ]}
+            contentContainerStyle={{ paddingBottom: 28 }}
+            showsVerticalScrollIndicator
+          >
+            <Text style={styles.modalTitle}>
+              Select colour
+            </Text>
+
+            {COLOURS.map((item) => (
+              <TouchableOpacity
+                key={item}
+                style={styles.option}
+                onPress={() => {
+                  setColour(item);
+                  setShowColours(false);
+                }}
+                testID={`colour-option-${item}`}
+              >
+                <Text style={styles.optionText}>
+                  {item}
+                </Text>
+
+                {colour === item && (
+                  <Text style={styles.checkmark}>✓</Text>
+                )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
+
       {/* Item Pattern dropdown */}
       <Modal
         visible={showPatterns}
@@ -685,6 +846,198 @@ const styles = StyleSheet.create({
   photoText: {
     fontSize: 12,
     color: '#888888',
+  },
+  photoContainer: {
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  photoImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: 4,
+    backgroundColor: '#E8E8E8',
+  },
+  photoButtonsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+  photoActionButton: {
+    flex: 1,
+    height: 44,
+    backgroundColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoActionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  uploadActionButton: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#222222',
+  },
+  uploadActionButtonText: {
+    color: '#222222',
+  },
+  topToastContainer: {
+    position: 'absolute',
+    top: 16,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+  topToast: {
+    maxWidth: '85%',
+    borderRadius: 24,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#DC2626',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bottomToastContainer: {
+    position: 'absolute',
+    bottom: 24,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+  bottomToast: {
+    maxWidth: '85%',
+    borderRadius: 24,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bottomToastSuccess: {
+    backgroundColor: '#16A34A',
+  },
+  bottomToastLoading: {
+    backgroundColor: '#1F2937',
+  },
+  bottomToastError: {
+    backgroundColor: '#DC2626',
+  },
+  toastSpinner: {
+    marginRight: 8,
+  },
+  toastIcon: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+    marginRight: 8,
+  },
+  toastText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  cameraModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  cameraModalBox: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  cameraModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cameraModalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#222222',
+  },
+  cameraFlipButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 4,
+    backgroundColor: '#EEEEEE',
+  },
+  cameraFlipButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  cameraPreviewFrame: {
+    width: '100%',
+    height: 320,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#000000',
+    marginBottom: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cameraView: {
+    width: '100%',
+    height: '100%',
+  },
+  cameraModalFooter: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  cameraCancelButton: {
+    flex: 1,
+    height: 44,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraCancelText: {
+    color: '#222222',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  cameraCaptureButton: {
+    flex: 2,
+    height: 44,
+    backgroundColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraCaptureText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
   field: {
     marginBottom: 12,

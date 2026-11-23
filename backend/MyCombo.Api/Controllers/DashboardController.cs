@@ -69,6 +69,55 @@ public class DashboardController(AppDbContext db, DailyOutfitCache dailyOutfits,
         return Ok(ToDto(day, items, missing));
     }
 
+    /// <summary>
+    /// Replaces today's outfit recommendation with a new suggestion (US41).
+    /// Clears the cached outfit, picks a different combination where alternatives exist,
+    /// and caches the new selection for the rest of the day.
+    /// </summary>
+    [HttpPost("daily-outfit/replace")]
+    [HttpPost("daily-outfit")]
+    public async Task<ActionResult<DailyOutfitDto>> ReplaceDailyOutfit(int userId, [FromQuery] DateOnly? date, CancellationToken ct)
+    {
+        var utcToday = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var day = date ?? utcToday;
+        if (Math.Abs(day.DayNumber - utcToday.DayNumber) > 1)
+        {
+            return BadRequest("The date must be today's date.");
+        }
+
+        if (!await db.Users.AnyAsync(u => u.Id == userId, ct))
+        {
+            return NotFound();
+        }
+
+        var wardrobe = await db.ClothingItems.AsNoTracking()
+            .Where(i => i.UserId == userId)
+            .ToListAsync(ct);
+
+        var currentCached = await dailyOutfits.GetAsync(userId, day, ct);
+        await dailyOutfits.RemoveAsync(userId, day, ct);
+
+        var preferredStyles = await db.UserPreferredStyles.AsNoTracking()
+            .Where(p => p.UserId == userId)
+            .Select(p => p.Style)
+            .ToListAsync(ct);
+
+        var lastWorn = await db.WearLog.AsNoTracking()
+            .Where(w => w.UserId == userId)
+            .GroupBy(w => w.ClothingItemId)
+            .Select(g => new { ItemId = g.Key, LastWorn = g.Max(w => w.WornOn) })
+            .ToDictionaryAsync(x => x.ItemId, x => x.LastWorn, ct);
+
+        var (items, missing) = DailyOutfitPicker.Pick(wardrobe, preferredStyles, lastWorn, userId, day, excludeItemIds: currentCached);
+
+        if (missing.Count == 0)
+        {
+            await dailyOutfits.SetAsync(userId, day, items.Select(i => i.Id), ct);
+        }
+
+        return Ok(ToDto(day, items, missing));
+    }
+
     private static DailyOutfitDto ToDto(DateOnly date, IEnumerable<ClothingItem> items, IReadOnlyList<ItemCategory> missing) =>
         new(date,
             items.Select(i => new DailyOutfitItemDto(i.Id, i.Name, i.Category, i.Colour, i.PhotoUrl)).ToList(),

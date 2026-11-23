@@ -26,6 +26,16 @@ Accept: application/json
 GET {{MyCombo.Api_HostAddress}}/api/users/1/outfits
 Accept: application/json
 
+### US30 – save a generated outfit for user 1 (Alex Morgan)
+POST {{MyCombo.Api_HostAddress}}/api/users/1/outfits
+Content-Type: application/json
+
+{
+  "name": "Summer Casual",
+  "tag": "weekend",
+  "itemIds": [2, 4, 6]
+}
+
 ###
 
 ### US82 – permissions each role can hold (as Jordan Patel, User Admin)
@@ -51,6 +61,10 @@ Accept: application/json
 GET {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/daily-outfit
 Accept: application/json
 
+### US41 – Replace today's outfit for Alex Morgan with a new suggestion
+POST {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/daily-outfit/replace
+Accept: application/json
+
 ###
 
 ### US71 – Lock Chris Wong's account, as the User Admin
@@ -65,5 +79,13 @@ Accept: application/json
 ### US72 – Unlock Chris Wong's account, as the User Admin (then the sign-in check above succeeds)
 POST {{MyCombo.Api_HostAddress}}/api/admin/users/4/unlock
 X-User-Id: 3
+
+###
+
+### US13 – Add a navy top to Alex Morgan's wardrobe (the colour must be in the fixed list)
+POST {{MyCombo.Api_HostAddress}}/api/wardrobe
+Content-Type: application/json
+
+{ "userId": 1, "category": "Top", "colour": "Navy", "pattern": "Solid", "fit": "Regular" }
 
 ###

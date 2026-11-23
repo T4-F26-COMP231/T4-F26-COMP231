@@ -56,6 +56,62 @@ export async function fetchSavedOutfits({ userId, token } = {}) {
   return response.json();
 }
 
+/**
+ * Saves an outfit under a chosen name (US30).
+ * Sends { name, tag, itemIds } to POST /api/users/{userId}/outfits.
+ */
+export async function saveOutfit({ userId, name, tag = null, itemIds = [], items = null, token } = {}) {
+  if (!API_URL) {
+    if (SAMPLE_OUTFITS.some((o) => o.name.trim().toLowerCase() === name.trim().toLowerCase())) {
+      throw new Error('An outfit with this name already exists.');
+    }
+
+    const defaultMockItems = [
+      { id: 1, name: "White oxford shirt", category: 'Top', photoUrl: null },
+      { id: 3, name: "Navy chinos", category: 'Bottom', photoUrl: null },
+      { id: 5, name: "Brown loafers", category: 'Footwear', photoUrl: null },
+      { id: 7, name: "Brown leather belt", category: 'Accessory', photoUrl: null },
+    ];
+
+    const resolvedItems = (items && items.length > 0)
+      ? items
+      : (itemIds && itemIds.length > 0)
+        ? defaultMockItems.filter((i) => itemIds.includes(i.id))
+        : defaultMockItems;
+
+    const newOutfit = {
+      id: Date.now(),
+      name: name.trim(),
+      tag: tag ? tag.trim() : null,
+      createdAt: new Date().toISOString(),
+      items: resolvedItems.length > 0 ? resolvedItems : defaultMockItems,
+    };
+    SAMPLE_OUTFITS.unshift(newOutfit);
+    return newOutfit;
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_URL}/api/users/${userId}/outfits`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ name, tag, itemIds }),
+    });
+  } catch {
+    throw new Error('Could not reach MyCombo. Check your connection and try again.');
+  }
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    throw new Error(errorText || `Could not save outfit (HTTP ${response.status})`);
+  }
+
+  return response.json();
+}
+
 function daysAgo(days) {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 }
