@@ -2,13 +2,20 @@
 // Shows every saved outfit as a card with its items, name, tag and saved date.
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View, } from 'react-native';
-import Logo from '../../assets/MyComboLogo.png';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
 import { fetchSavedOutfits } from '../api/outfits';
 
 // TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
 // User 1 is Alex Morgan in the API's sample data.
-
 const CURRENT_USER = { id: 1, displayName: 'Alex Morgan' };
 
 const NUM_COLUMNS = 2;
@@ -69,7 +76,7 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-         <Image source={Logo} style={styles.logoImg} />
+        <Text style={styles.brand}>MyCombo</Text>
         <Text style={styles.username}>{user.displayName}</Text>
       </View>
 
@@ -184,10 +191,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderBottomWidth: 1,
     borderBottomColor: '#DDDDDD',
-  },
-  logoImg: {
-    width: 70,
-    height: 70
   },
   brand: {
     fontSize: 20,
