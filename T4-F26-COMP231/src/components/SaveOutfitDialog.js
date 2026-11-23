@@ -124,7 +124,6 @@ export default function SaveOutfitDialog({
 
         <View
           style={styles.dialogContainer}
-          accessibilityRole="dialog"
           accessibilityLabel="Save outfit dialog"
           testID="save-outfit-dialog"
         >
