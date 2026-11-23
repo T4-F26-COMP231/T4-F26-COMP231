@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, Image, TouchableOpacity } from "react-native";
 import ItemPlaceholder from '../../assets/itemPlaceholder.png';
+import { formalityLabel } from '../constants/formalities';
 
 const ItemCard = ({ item, onPress }) => {
     const name = item?.title || item?.name || 'White Oxford Shirt';
@@ -8,10 +9,11 @@ const ItemCard = ({ item, onPress }) => {
     const colour = (item?.colour || item?.color || '').toLowerCase();
     const pattern = (item?.pattern || 'solid').toLowerCase();
     const fit = (item?.fit || '').toLowerCase();
-    // US13 – the colour tag is part of the line under the name: "top - navy - solid - regular".
+    const formality = formalityLabel(item?.formality).toLowerCase();
+    // US13, US16 – the colour and formality tags are part of the line under the name: "top - navy - solid - regular - formal".
     // A tag the item does not have is left out.
     const subtitle = item
-        ? [category, colour, pattern, fit].filter(Boolean).join(' - ')
+        ? [category, colour, pattern, fit, formality].filter(Boolean).join(' - ')
         : 'top - white - solid';
 
     const cardContent = (

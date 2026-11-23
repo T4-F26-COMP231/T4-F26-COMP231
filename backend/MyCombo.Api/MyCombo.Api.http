@@ -86,6 +86,12 @@ X-User-Id: 3
 POST {{MyCombo.Api_HostAddress}}/api/wardrobe
 Content-Type: application/json
 
-{ "userId": 1, "category": "Top", "colour": "Navy", "pattern": "Solid", "fit": "Regular" }
+{ "userId": 1, "category": "Top", "colour": "Navy", "pattern": "Solid", "fit": "Regular", "formality": "BusinessCasual" }
+
+### US16 – Add a formal top to Alex Morgan's wardrobe (the formality is Casual, BusinessCasual or Formal)
+POST {{MyCombo.Api_HostAddress}}/api/wardrobe
+Content-Type: application/json
+
+{ "userId": 1, "category": "Top", "colour": "Black", "pattern": "Solid", "fit": "Slim", "formality": "Formal" }
 
 ###

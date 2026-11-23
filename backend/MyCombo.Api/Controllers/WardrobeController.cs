@@ -167,7 +167,7 @@ public class WardrobeController : ControllerBase
             !Enum.IsDefined(request.Fit.Value))
             return BadRequest(new { message = "Invalid fit" });
 
-        if (request.Formality.HasValue &&
+        if (!request.Formality.HasValue ||
             !Enum.IsDefined(request.Formality.Value))
             return BadRequest(new { message = "Invalid formality" });
 
