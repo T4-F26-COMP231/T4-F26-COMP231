@@ -72,6 +72,152 @@ public class SavedOutfitsApiTests(IsolatedApiFactory factory) : IClassFixture<Is
         Assert.Equal(["Top", "Bottom", "Footwear", "Accessory"], categories);
     }
 
+    [Fact]
+    public async Task SaveOutfit_WithValidNameAndItems_CreatesOutfitAndReturns201()
+    {
+        var userId = await AddUserAsync();
+        var itemId1 = await AddItemAsync(userId, ItemCategory.Top, "White shirt");
+        var itemId2 = await AddItemAsync(userId, ItemCategory.Bottom, "Blue jeans");
+
+        var response = await _client.PostAsJsonAsync($"/api/users/{userId}/outfits", new
+        {
+            name = "Casual Friday",
+            tag = "work",
+            itemIds = new[] { itemId1, itemId2 }
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.True(created.GetProperty("id").GetInt32() > 0);
+        Assert.Equal("Casual Friday", created.GetProperty("name").GetString());
+        Assert.Equal("work", created.GetProperty("tag").GetString());
+
+        var items = created.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(2, items.Count);
+        Assert.Equal("Top", items[0].GetProperty("category").GetString());
+        Assert.Equal("Bottom", items[1].GetProperty("category").GetString());
+
+        // Verify it is in the list
+        var all = await GetOutfitsAsync(userId);
+        Assert.Single(all.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task SaveOutfit_WithoutItemIds_SavesTodayOutfitWithoutTrackingCollision()
+    {
+        var userId = await AddUserAsync();
+        await AddItemAsync(userId, ItemCategory.Top, "Top 1");
+        await AddItemAsync(userId, ItemCategory.Bottom, "Bottom 1");
+        await AddItemAsync(userId, ItemCategory.Footwear, "Shoes 1");
+
+        var response = await _client.PostAsJsonAsync($"/api/users/{userId}/outfits", new
+        {
+            name = "Auto Saved Look"
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Auto Saved Look", created.GetProperty("name").GetString());
+        var items = created.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(3, items.Count);
+    }
+
+    [Fact]
+    public async Task SaveOutfit_WithoutName_Returns400BadRequest()
+    {
+        var userId = await AddUserAsync();
+
+        var response = await _client.PostAsJsonAsync($"/api/users/{userId}/outfits", new
+        {
+            name = "   ",
+            tag = "work"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SaveOutfit_WithDuplicateName_Returns400BadRequest()
+    {
+        var userId = await AddUserAsync();
+        var itemId = await AddItemAsync(userId, ItemCategory.Top, "Blue polo");
+
+        var first = await _client.PostAsJsonAsync($"/api/users/{userId}/outfits", new
+        {
+            name = "Office Wear",
+            itemIds = new[] { itemId }
+        });
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        // Attempt to save another outfit with the exact same name (case-insensitive)
+        var second = await _client.PostAsJsonAsync($"/api/users/{userId}/outfits", new
+        {
+            name = "office wear",
+            itemIds = new[] { itemId }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task SaveOutfit_WithForeignItems_Returns400BadRequest()
+    {
+        var userId = await AddUserAsync();
+        var otherUserId = await AddUserAsync();
+        var foreignItemId = await AddItemAsync(otherUserId, ItemCategory.Top, "Someone else's shirt");
+
+        var response = await _client.PostAsJsonAsync($"/api/users/{userId}/outfits", new
+        {
+            name = "Stolen look",
+            itemIds = new[] { foreignItemId }
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SaveOutfit_UnknownUser_Returns404()
+    {
+        var response = await _client.PostAsJsonAsync("/api/users/999999/outfits", new
+        {
+            name = "No user"
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetSavedOutfit_ReturnsSingleOutfitById()
+    {
+        var userId = await AddUserAsync();
+        var itemId = await AddItemAsync(userId, ItemCategory.Top, "Cool tee");
+
+        var postResponse = await _client.PostAsJsonAsync($"/api/users/{userId}/outfits", new
+        {
+            name = "Summer Tee",
+            itemIds = new[] { itemId }
+        });
+        var created = await postResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var outfitId = created.GetProperty("id").GetInt32();
+
+        var getResponse = await _client.GetAsync($"/api/users/{userId}/outfits/{outfitId}");
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+        var outfit = await getResponse.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(outfitId, outfit.GetProperty("id").GetInt32());
+        Assert.Equal("Summer Tee", outfit.GetProperty("name").GetString());
+    }
+
+    private async Task<int> AddItemAsync(int userId, ItemCategory category, string name)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var item = new ClothingItem { UserId = userId, Category = category, Name = name };
+        db.ClothingItems.Add(item);
+        await db.SaveChangesAsync();
+        return item.Id;
+    }
+
     private async Task<JsonElement> GetOutfitsAsync(int userId)
     {
         var response = await _client.GetAsync($"/api/users/{userId}/outfits");
