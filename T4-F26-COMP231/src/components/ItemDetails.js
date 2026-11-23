@@ -1,9 +1,10 @@
+//US10 - Capture a photo with a device camera (TSK01)
 //US12 - Assign Item Category (TSK01, TSK02)
 //US15 - Tag Item Fit (TSK01)
 //US14 - Tag an Item Pattern (TSK01)
 //US13 - Tag Item Colour (TSK01, TSK02)
 import { saveItem } from '../api/items';
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Alert,
@@ -13,8 +14,11 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Image
+  Image,
+  Platform
 } from 'react-native';
+import { CameraView, Camera } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import Logo from '../../assets/MyComboLogo.png';
 import { COLOURS, DEFAULT_COLOUR } from '../constants/colours';
 
@@ -61,7 +65,30 @@ function StaticField({ label, value, hint }) {
   );
 }
 
-export default function ItemDetails() {
+export default function ItemDetails({ initialPhotoUri = null }) {
+  const [photoUri, setPhotoUri] = useState(initialPhotoUri);
+  const [showCameraModal, setShowCameraModal] = useState(false);
+  const [facing, setFacing] = useState('back');
+  const cameraRef = useRef(null);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const styleId = 'camera-full-view-style';
+      if (!document.getElementById(styleId)) {
+        const style = document.createElement('style');
+        style.id = styleId;
+        style.textContent = `
+          [data-testid="camera-preview-frame"] video,
+          div[data-testid="camera-preview-frame"] video,
+          video {
+            object-fit: contain !important;
+          }
+        `;
+        document.head.appendChild(style);
+      }
+    }
+  }, []);
+
   const [category, setCategory] = useState('Top');
   const [showCategories, setShowCategories] = useState(false);
   const [colour, setColour] = useState(DEFAULT_COLOUR);
@@ -70,6 +97,72 @@ export default function ItemDetails() {
   const [showPatterns, setShowPatterns] = useState(false);
   const [fit, setFit] = useState('Regular');
   const [showFits, setShowFits] = useState(false);
+
+  const handleOpenCameraButton = async () => {
+    try {
+      if (Platform.OS !== 'web') {
+        const permission = await Camera.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert(
+            'Camera permission required',
+            'Please allow camera access to take a photo of your clothing item.'
+          );
+          return;
+        }
+      }
+      setShowCameraModal(true);
+    } catch (error) {
+      console.error('Error requesting camera permission:', error);
+      setShowCameraModal(true);
+    }
+  };
+
+  const handleCapturePicture = async () => {
+    if (cameraRef.current) {
+      try {
+        const photo = await cameraRef.current.takePictureAsync({
+          quality: 0.8,
+        });
+        if (photo && photo.uri) {
+          setPhotoUri(photo.uri);
+          setShowCameraModal(false);
+        }
+      } catch (error) {
+        console.error('Failed to capture picture:', error);
+        Alert.alert('Capture failed', 'Could not take photo. Please try again.');
+      }
+    }
+  };
+
+  const handleFlipCamera = () => {
+    setFacing((prev) => (prev === 'back' ? 'front' : 'back'));
+  };
+
+  const handleUploadPhoto = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert(
+          'Photo library permission required',
+          'Please allow photo library access to upload a photo of your clothing item.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setPhotoUri(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error('Failed to upload photo:', error);
+      Alert.alert('Upload failed', 'Could not select photo. Please try again.');
+    }
+  };
 
   const handleSave = async () => {
     const item = {
@@ -111,10 +204,48 @@ export default function ItemDetails() {
         <Text style={styles.title}>Classify your item</Text>
 
         
-        <View style={styles.photoPlaceholder}>
-          <Text style={styles.photoText}>
-            Accepted camera photo
-          </Text>
+        {photoUri ? (
+          <View style={styles.photoContainer}>
+            <Image
+              source={{ uri: photoUri }}
+              style={styles.photoImage}
+              resizeMode="contain"
+              accessibilityLabel="Captured clothing item photo"
+              testID="captured-photo"
+            />
+          </View>
+        ) : (
+          <View style={styles.photoPlaceholder}>
+            <Text style={styles.photoText}>
+              No photo selected
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.photoButtonsRow}>
+          <TouchableOpacity
+            style={styles.photoActionButton}
+            onPress={handleOpenCameraButton}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Take photo"
+            testID="take-photo-button"
+          >
+            <Text style={styles.photoActionButtonText}>Take photo</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.photoActionButton, styles.uploadActionButton]}
+            onPress={handleUploadPhoto}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Upload photo"
+            testID="upload-photo-button"
+          >
+            <Text style={[styles.photoActionButtonText, styles.uploadActionButtonText]}>
+              Upload photo
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* Item Category dropdown */}
@@ -407,6 +538,66 @@ export default function ItemDetails() {
           </View>
         </View>
       </Modal>
+      {/* Camera Popup Modal */}
+      <Modal
+        visible={showCameraModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowCameraModal(false)}
+      >
+        <View style={styles.cameraModalBackdrop}>
+          <View style={styles.cameraModalBox}>
+            <View style={styles.cameraModalHeader}>
+              <Text style={styles.cameraModalTitle}>Take photo</Text>
+              <TouchableOpacity
+                style={styles.cameraFlipButton}
+                onPress={handleFlipCamera}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Flip camera"
+                testID="camera-flip-button"
+              >
+                <Text style={styles.cameraFlipButtonText}>Flip camera ↻</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View
+              style={styles.cameraPreviewFrame}
+              testID="camera-preview-frame"
+            >
+              <CameraView
+                ref={cameraRef}
+                style={styles.cameraView}
+                facing={facing}
+              />
+            </View>
+
+            <View style={styles.cameraModalFooter}>
+              <TouchableOpacity
+                style={styles.cameraCancelButton}
+                onPress={() => setShowCameraModal(false)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel"
+                testID="camera-cancel-button"
+              >
+                <Text style={styles.cameraCancelText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.cameraCaptureButton}
+                onPress={handleCapturePicture}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Take picture"
+                testID="camera-capture-button"
+              >
+                <Text style={styles.cameraCaptureText}>Take picture</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
       
     </View>
   );
@@ -463,6 +654,129 @@ const styles = StyleSheet.create({
   photoText: {
     fontSize: 12,
     color: '#888888',
+  },
+  photoContainer: {
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  photoImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: 4,
+    backgroundColor: '#E8E8E8',
+  },
+  photoButtonsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+  photoActionButton: {
+    flex: 1,
+    height: 44,
+    backgroundColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoActionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  uploadActionButton: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#222222',
+  },
+  uploadActionButtonText: {
+    color: '#222222',
+  },
+  cameraModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  cameraModalBox: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  cameraModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cameraModalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#222222',
+  },
+  cameraFlipButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 4,
+    backgroundColor: '#EEEEEE',
+  },
+  cameraFlipButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  cameraPreviewFrame: {
+    width: '100%',
+    height: 320,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#000000',
+    marginBottom: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cameraView: {
+    width: '100%',
+    height: '100%',
+  },
+  cameraModalFooter: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  cameraCancelButton: {
+    flex: 1,
+    height: 44,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraCancelText: {
+    color: '#222222',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  cameraCaptureButton: {
+    flex: 2,
+    height: 44,
+    backgroundColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraCaptureText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
   field: {
     marginBottom: 12,
