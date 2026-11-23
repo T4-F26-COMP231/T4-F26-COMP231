@@ -2,6 +2,7 @@ import React, { Component, useState } from 'react';
 import { StyleSheet, Text, View, Image, Pressable, ScrollView } from "react-native";
 import  Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
+import TodaysRec from './TodaysRec';
 import WardrobeSummary from './WardrobeSummary';
 
 /* To do:
@@ -10,6 +11,9 @@ import WardrobeSummary from './WardrobeSummary';
 */
 
 const Dashboard = ({ onNavigate }) => {
+
+    const [regenerateKey, setRegenerateKey] = useState(0);
+
     return (
         <ScrollView>
             <View style={styles.header}>
@@ -20,16 +24,12 @@ const Dashboard = ({ onNavigate }) => {
                 <Text>Goog morning, Alex</Text>
                 <Text>Today's recommendation - Work</Text>                
             </View>
-            <View style={styles.reccomended}>
-                <ItemCard />
-                <ItemCard />
-                <ItemCard />
-            </View>
+            <TodaysRec key={regenerateKey} />
             <View style={styles.buttonsContainer}>
                 <Pressable style={styles.button}>
                     <Text style={styles.buttonText}>Save today's outfit</Text>
                 </Pressable>
-                <Pressable style={styles.cancelButton}>
+                <Pressable style={styles.cancelButton} onPress={() => setRegenerateKey(prev => prev + 1)}>
                     <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
                 </Pressable>
             </View>
@@ -38,8 +38,6 @@ const Dashboard = ({ onNavigate }) => {
         </ScrollView>
     );
 }
-
-//no ai generated code here boss
 
 const styles = StyleSheet.create({
     container: {

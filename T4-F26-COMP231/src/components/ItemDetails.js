@@ -21,6 +21,11 @@ import {
 import { CameraView, Camera } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import Logo from '../../assets/MyComboLogo.png';
+import { COLOURS, DEFAULT_COLOUR } from '../constants/colours';
+
+// TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
+// User 1 is Alex Morgan in the API's sample data.
+const CURRENT_USER_ID = 1;
 
 const CATEGORIES = [
   'Top',
@@ -182,6 +187,8 @@ export default function ItemDetails({ initialPhotoUri = null }) {
 
   const [category, setCategory] = useState('Top');
   const [showCategories, setShowCategories] = useState(false);
+  const [colour, setColour] = useState(DEFAULT_COLOUR);
+  const [showColours, setShowColours] = useState(false);
   const [pattern, setPattern] = useState('Solid');
   const [showPatterns, setShowPatterns] = useState(false);
   const [fit, setFit] = useState('Regular');
@@ -329,6 +336,8 @@ export default function ItemDetails({ initialPhotoUri = null }) {
 
     Alert.alert('Success', result.message);
 
+    // US13 (TSK02): the colour is stored with the item. Showing it on the item is waiting for the items system (wardrobe list and item details screens), which is not built yet.
+
     console.log('Category submitted:', result.data);
   };
 
@@ -426,11 +435,22 @@ export default function ItemDetails({ initialPhotoUri = null }) {
           </Text>
         </View>
 
-        {/* Provisional static fields for other item attributes */}
-        <StaticField
-          label="Colour"
-          value="White"
-        />
+        {/* Item Colour dropdown */}
+        <View style={styles.field}>
+          <Text style={styles.label}>Colour</Text>
+
+          <TouchableOpacity
+            style={styles.select}
+            onPress={() => setShowColours(true)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Select colour"
+            testID="colour-select"
+          >
+            <Text style={styles.selectText}>{colour}</Text>
+            <Text style={styles.arrow}>▾</Text>
+          </TouchableOpacity>
+        </View>
 
         {/* Item pattern dropdown */}
         <View style={styles.field}>
@@ -543,6 +563,57 @@ export default function ItemDetails({ initialPhotoUri = null }) {
               </TouchableOpacity>
             ))}
           </View>
+        </View>
+      </Modal>
+
+      {/* Item Colour dropdown */}
+      <Modal
+        visible={showColours}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowColours(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowColours(false)}
+          />
+
+          <ScrollView
+            style={[
+              styles.modalContent,
+              {
+                maxHeight: 360,
+                flexGrow: 0,
+              },
+            ]}
+            contentContainerStyle={{ paddingBottom: 28 }}
+            showsVerticalScrollIndicator
+          >
+            <Text style={styles.modalTitle}>
+              Select colour
+            </Text>
+
+            {COLOURS.map((item) => (
+              <TouchableOpacity
+                key={item}
+                style={styles.option}
+                onPress={() => {
+                  setColour(item);
+                  setShowColours(false);
+                }}
+                testID={`colour-option-${item}`}
+              >
+                <Text style={styles.optionText}>
+                  {item}
+                </Text>
+
+                {colour === item && (
+                  <Text style={styles.checkmark}>✓</Text>
+                )}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
       </Modal>
 

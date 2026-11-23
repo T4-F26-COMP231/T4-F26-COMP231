@@ -1,7 +1,9 @@
 // US10 - Upload a photo to Blob Storage (TSK02)
 // US12 - Assign Item Category (TSK03)
 // US14 - Tag an Item Pattern
-// US13 - Tag Item Fit (TSK02)
+// US15 - Tag Item Fit (TSK02)
+// US13 - Tag Item Colour (TSK02)
+import { COLOURS } from '../constants/colours';
 
 
 // Base URL of the ASP.NET Core Web API, e.g. set in a .env file:
@@ -41,6 +43,14 @@ export const saveItem = async (item) => {
     };
   }
 
+  // Validate colour
+  if (typeof item.colour !== 'string' || !COLOURS.includes(item.colour)) {
+    return {
+      success: false,
+      message: 'Please select a valid colour.',
+    };
+  }
+
   // validate pattern
   if (!item || typeof item.pattern !== 'string' || !VALID_PATTERNS.includes(item.pattern)) {
     return {
@@ -62,6 +72,7 @@ export const saveItem = async (item) => {
     userId: item.userId || 1,
     name: item.name || `${item.fit} ${item.pattern} ${item.category}`,
     category: item.category,
+    colour: item.colour,
     pattern: item.pattern,
     fit: item.fit,
     photoUrl: item.photoUrl || null,

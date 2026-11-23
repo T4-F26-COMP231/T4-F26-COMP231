@@ -2,13 +2,16 @@ import React, { Component, useState } from 'react';
 import { StyleSheet, Text, View, Image } from "react-native";
 import ItemPlaceholder from '../../assets/itemPlaceholder.png';
 
-const ItemCard = () => {
+const ItemCard = (props) => {
+
+    const [item, setItem] = useState(props.item);
+
     return (
         <View style={styles.itemCard}>
             <Image source={ItemPlaceholder} />
-            <View style={styles.title}>
-                <Text style={{fontWeight: 'bold'}}>White Oxford Shirt</Text>
-                <Text>top - white - solid</Text>
+                <View style={styles.title}>
+                <Text style={{fontWeight: 'bold'}}>{item.title}</Text>
+                <Text>{item.category} - {item.pattern} - {item.fit}</Text>
             </View>
         </View>
     );
