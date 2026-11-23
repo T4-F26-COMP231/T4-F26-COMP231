@@ -1,11 +1,58 @@
+// US10 - Upload a photo to Blob Storage (TSK02)
 // US12 - Assign Item Category (TSK03)
 // US14 - Tag an Item Pattern
-// US13 - Tag Item Fit (TSK02)
-
+// US15 - Tag Item Fit (TSK02)
+// US13 - Tag Item Colour (TSK02)
+// US18 - Delete a clothing item (TSK02)
+import { COLOURS } from '../constants/colours';
 
 // Base URL of the ASP.NET Core Web API, e.g. set in a .env file:
 //   EXPO_PUBLIC_API_URL=https://<your-app-service>.azurewebsites.net
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+const STORAGE_KEY = 'mycombo_wardrobe_items';
+
+const INITIAL_ITEMS = [
+  { id: 1, name: 'White oxford shirt', category: 'Top', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
+  { id: 2, name: 'Grey crew-neck tee', category: 'Top', colour: 'Grey', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
+  { id: 3, name: 'Navy chinos', category: 'Bottom', colour: 'Navy', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
+  { id: 4, name: 'Dark jeans', category: 'Bottom', colour: 'Black', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
+  { id: 5, name: 'Brown loafers', category: 'Footwear', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
+  { id: 6, name: 'White sneakers', category: 'Footwear', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
+  { id: 7, name: 'Brown leather belt', category: 'Accessory', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
+];
+
+let memoryItems = null;
+
+export function getStoredItems() {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        return JSON.parse(raw);
+      }
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_ITEMS));
+      return [...INITIAL_ITEMS];
+    } catch {
+      // fallback to memory
+    }
+  }
+  if (!memoryItems) {
+    memoryItems = [...INITIAL_ITEMS];
+  }
+  return memoryItems;
+}
+
+export function setStoredItems(items) {
+  memoryItems = items;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch {
+      // ignore
+    }
+  }
+}
 
 export const VALID_CATEGORIES = [
   'Top',
@@ -40,6 +87,14 @@ export const saveItem = async (item) => {
     };
   }
 
+  // Validate colour
+  if (typeof item.colour !== 'string' || !COLOURS.includes(item.colour)) {
+    return {
+      success: false,
+      message: 'Please select a valid colour.',
+    };
+  }
+
   // validate pattern
   if (!item || typeof item.pattern !== 'string' || !VALID_PATTERNS.includes(item.pattern)) {
     return {
@@ -58,18 +113,35 @@ export const saveItem = async (item) => {
 
   // Frontend validation only
   const savedItem = {
+    id: item.id || Date.now(),
+    userId: item.userId || 1,
+    name: item.name || `${item.fit} ${item.pattern} ${item.category}`,
     category: item.category,
+    colour: item.colour,
     pattern: item.pattern,
     fit: item.fit,
+    formality: item.formality || 'Casual',
+    photoUrl: item.photoUrl || null,
   };
 
   console.log('Item validated:', savedItem);
 
   // Send item to ASP.NET Core API
   if (!API_URL) {
+    const current = getStoredItems();
+    const idx = current.findIndex((i) => String(i.id) === String(savedItem.id));
+    let updated;
+    if (idx >= 0) {
+      updated = current.map((i) => (String(i.id) === String(savedItem.id) ? { ...i, ...savedItem } : i));
+    } else {
+      updated = [savedItem, ...current];
+    }
+    setStoredItems(updated);
+
     return {
-      success: false,
-      message: 'API URL is not configured.',
+      success: true,
+      message: 'Item saved successfully.',
+      data: savedItem,
     };
   }
 
@@ -113,6 +185,114 @@ export const saveItem = async (item) => {
 };
 
 /**
+ * Uploads a photo to Blob Storage via the ASP.NET Core API (US10 - TSK02).
+ * Supports base64 data URIs, web blobs, and mobile file URIs.
+ */
+export const uploadPhoto = async (photoUri) => {
+  if (!photoUri) {
+    return {
+      success: false,
+      message: 'No photo provided for upload.',
+    };
+  }
+
+  // If no backend API URL is configured (e.g. local offline dev or UI tests),
+  // preserve the photo data as a Data URI so the image displays and persists in storage.
+  if (!API_URL) {
+    let resolvedPhotoUrl = photoUri;
+    if (typeof photoUri === 'string' && !photoUri.startsWith('data:') && typeof fetch !== 'undefined') {
+      try {
+        const resp = await fetch(photoUri);
+        const blob = await resp.blob();
+        resolvedPhotoUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      } catch (err) {
+        console.warn('Could not convert photo to Data URI:', err);
+        resolvedPhotoUrl = photoUri;
+      }
+    }
+
+    return {
+      success: true,
+      message: 'Photo uploaded successfully!',
+      photoUrl: resolvedPhotoUrl,
+    };
+  }
+
+  try {
+    const baseUrl = API_URL.replace(/\/+$/, '');
+
+    // If it's a base64 data URI (e.g. data:image/jpeg;base64,...)
+    if (typeof photoUri === 'string' && photoUri.startsWith('data:')) {
+      const response = await fetch(`${baseUrl}/api/wardrobe/photo/base64`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          base64Data: photoUri,
+          fileName: 'clothing-item.jpg',
+          contentType: 'image/jpeg',
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return {
+          success: false,
+          message: data.message || data.title || 'Failed to upload photo.',
+        };
+      }
+      return {
+        success: true,
+        message: data.message || 'Photo uploaded successfully.',
+        photoUrl: data.photoUrl,
+      };
+    }
+
+    // Use multipart/form-data for blob: or file:// URIs
+    const formData = new FormData();
+    if (typeof window !== 'undefined' && typeof photoUri === 'string' && (photoUri.startsWith('blob:') || photoUri.startsWith('http'))) {
+      const blobResponse = await fetch(photoUri);
+      const blob = await blobResponse.blob();
+      formData.append('file', blob, 'clothing-item.jpg');
+    } else {
+      formData.append('file', {
+        uri: photoUri,
+        name: 'clothing-item.jpg',
+        type: 'image/jpeg',
+      });
+    }
+
+    const response = await fetch(`${baseUrl}/api/wardrobe/photo`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      return {
+        success: false,
+        message: data.message || data.title || 'Failed to upload photo.',
+      };
+    }
+
+    return {
+      success: true,
+      message: data.message || 'Photo uploaded successfully.',
+      photoUrl: data.photoUrl,
+    };
+  } catch (error) {
+    console.error('Photo upload API error:', error);
+    return {
+      success: false,
+      message: 'Unable to connect to the server.',
+    };
+  }
+};
+
+/**
  * US18 TSK02 - Delete a clothing item and its photo through the API.
  * @param {number|string} itemId - The ID of the item to delete.
  * @param {number} [userId] - Optional user ID.
@@ -127,6 +307,10 @@ export const deleteItem = async (itemId, userId) => {
   }
 
   if (!API_URL) {
+    const current = getStoredItems();
+    const updated = current.filter((i) => String(i.id) !== String(itemId));
+    setStoredItems(updated);
+
     return {
       success: true,
       message: 'Item deleted (sample mode).',
@@ -180,7 +364,7 @@ export const fetchWardrobeItems = async (userId) => {
   if (!API_URL) {
     return {
       success: true,
-      data: null,
+      data: getStoredItems(),
     };
   }
 

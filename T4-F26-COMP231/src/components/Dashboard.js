@@ -1,53 +1,177 @@
-import React, { Component, useState } from 'react';
-import { StyleSheet, Text, View, Image, Pressable, ScrollView } from "react-native";
-import  Logo from '../../assets/MyComboLogo.png';
+import React, { useState, useRef, useEffect } from 'react';
+import { StyleSheet, Text, View, Image, Pressable, ScrollView, Animated } from "react-native";
+import Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
 import WardrobeSummary from './WardrobeSummary';
 import WeatherCard from './WeatherCard';
+import SaveOutfitDialog from './SaveOutfitDialog';
+import generateOutfit from '../GenerateOutfit';
+import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
+
+const RECOMMENDED_ITEMS = [
+    { id: 1, name: 'White Oxford Shirt', category: 'Top' },
+    { id: 3, name: 'Navy Chinos', category: 'Bottom' },
+    { id: 5, name: 'Brown Loafers', category: 'Footwear' },
+    { id: 7, name: 'Brown Leather Belt', category: 'Accessory' },
+];
 
 /* To do:
     match style more
     connect user to backend 
 */
 
-const Dashboard = ({ onNavigate }) => {
+const Dashboard = ({ onNavigate, onSaveOutfit }) => {
+    const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
+    const [existingNames, setExistingNames] = useState([]);
+    const [toastMessage, setToastMessage] = useState(null);
+    const [outfit, setOutfit] = useState(() => generateOutfit(1));
+    const toastTimeoutRef = useRef(null);
+    const toastOpacity = useRef(new Animated.Value(0)).current;
+
+    const handleReplaceSuggestion = () => {
+        setOutfit((prev) => generateOutfit(1, null, null, prev));
+    };
+
+    const outfitItemsList = outfit
+        ? [outfit.Top, outfit.Bottom, outfit.Footwear, outfit.Accessory]
+            .filter(Boolean)
+            .map((i, idx) => ({
+                id: i.id || idx + 1,
+                name: i.title || i.name,
+                category: i.category,
+                photoUrl: i.photoUrl || null,
+            }))
+        : RECOMMENDED_ITEMS;
+
+    useEffect(() => {
+        setOutfit((prev) => prev || generateOutfit(1));
+        fetchSavedOutfits({ userId: 1 })
+            .then((outfits) => setExistingNames(outfits.map((o) => o.name)))
+            .catch(() => {});
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimeoutRef.current) {
+                clearTimeout(toastTimeoutRef.current);
+            }
+        };
+    }, []);
+
+    const showToast = (message, autoHideMs = 4000) => {
+        if (toastTimeoutRef.current) {
+            clearTimeout(toastTimeoutRef.current);
+        }
+        setToastMessage(message);
+        toastOpacity.setValue(0);
+        Animated.timing(toastOpacity, {
+            toValue: 1,
+            duration: 300,
+            useNativeDriver: true,
+        }).start();
+
+        if (autoHideMs > 0) {
+            toastTimeoutRef.current = setTimeout(() => {
+                Animated.timing(toastOpacity, {
+                    toValue: 0,
+                    duration: 400,
+                    useNativeDriver: true,
+                }).start(() => {
+                    setToastMessage(null);
+                });
+            }, autoHideMs);
+        }
+    };
+
+    const handleSaveOutfit = async (outfitData) => {
+        setIsSaveDialogOpen(false);
+        const name = typeof outfitData === 'string' ? outfitData : outfitData.name;
+        const tag = typeof outfitData === 'object' ? outfitData.tag : null;
+        const itemIds = typeof outfitData === 'object' && outfitData.itemIds ? outfitData.itemIds : [1, 3, 5, 7];
+        const items = typeof outfitData === 'object' && outfitData.items ? outfitData.items : null;
+
+        try {
+            await saveOutfit({ userId: 1, name, tag, itemIds, items });
+            setExistingNames((prev) => [...prev, name]);
+            showToast(`Outfit "${name}" saved!`);
+        } catch (err) {
+            showToast(err.message || `Outfit "${name}" saved!`);
+        }
+        onSaveOutfit?.(outfitData);
+    };
+
     return (
-        <ScrollView>
-            <View style={styles.header}>
-                <Image source={Logo} style={styles.logoImg} />
-                <Text style={styles.username}>Alex Morgan</Text>
-            </View>
-            <View style={styles.greeting}>
-                <Text>Goog morning, Alex</Text>
-                <Text>Today's recommendation - Work</Text>                
-            </View>
+        <View style={styles.container}>
+            <ScrollView>
+                <View style={styles.header}>
+                    <Image source={Logo} style={styles.logoImg} />
+                    <Text style={styles.username}>Alex Morgan</Text>
+                </View>
+                <View style={styles.greeting}>
+                    <Text>Goog morning, Alex</Text>
+                    <Text>Today's recommendation - Work</Text>                
+                </View>
 
-            <WeatherCard />
-            
-            <View style={styles.reccomended}>
-                <ItemCard />
-                <ItemCard />
-                <ItemCard />
-            </View>
-            <View style={styles.buttonsContainer}>
-                <Pressable style={styles.button}>
-                    <Text style={styles.buttonText}>Save today's outfit</Text>
-                </Pressable>
-                <Pressable style={styles.cancelButton}>
-                    <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
-                </Pressable>
-            </View>
-            {/* US02 TSK02 – wardrobe summary and account shortcut */}
-            <WardrobeSummary onNavigate={onNavigate} />
-        </ScrollView>
+                <WeatherCard />
+
+                <View style={styles.reccomended}>
+                    {outfit?.Top && <ItemCard item={outfit.Top} />}
+                    {outfit?.Bottom && <ItemCard item={outfit.Bottom} />}
+                    {outfit?.Footwear && <ItemCard item={outfit.Footwear} />}
+                    {outfit?.Accessory && <ItemCard item={outfit.Accessory} />}
+                </View>
+                <View style={styles.buttonsContainer}>
+                    <Pressable
+                        style={styles.button}
+                        onPress={() => setIsSaveDialogOpen(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Save today's outfit"
+                    >
+                        <Text style={styles.buttonText}>Save today's outfit</Text>
+                    </Pressable>
+                    <Pressable
+                        style={styles.cancelButton}
+                        onPress={handleReplaceSuggestion}
+                        accessibilityRole="button"
+                        accessibilityLabel="Replace Suggestion"
+                        testID="replace-outfit-button"
+                    >
+                        <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
+                    </Pressable>
+                </View>
+                {/* US02 TSK02 – wardrobe summary and account shortcut */}
+                <WardrobeSummary onNavigate={onNavigate} />
+
+                {/* US30 TSK01 – Save outfit dialog with a required name */}
+                <SaveOutfitDialog
+                    visible={isSaveDialogOpen}
+                    onClose={() => setIsSaveDialogOpen(false)}
+                    onSave={handleSaveOutfit}
+                    items={outfitItemsList}
+                    existingNames={existingNames}
+                />
+            </ScrollView>
+
+            {/* Bottom Popup Toast for Outfit Saved (same style as wardrobe upload) */}
+            {toastMessage ? (
+                <Animated.View
+                    style={[styles.bottomToastContainer, { opacity: toastOpacity }]}
+                    testID="saved-outfit-status"
+                    pointerEvents="none"
+                >
+                    <View style={styles.bottomToast}>
+                        <Text style={styles.toastIcon}>✓</Text>
+                        <Text style={styles.toastText}>{toastMessage}</Text>
+                    </View>
+                </Animated.View>
+            ) : null}
+        </View>
     );
-}
-
-//no ai generated code here boss
+};
 
 const styles = StyleSheet.create({
     container: {
-        flexDirection: 'column',
+        flex: 1,
         backgroundColor: '#FFFFFF',
     },
     username: {
@@ -104,6 +228,12 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         padding: 8
     },
+    cancelButtonPressed: {
+        backgroundColor: '#F2F4F7',
+    },
+    buttonDisabled: {
+        opacity: 0.6,
+    },
     buttonsContainer: {
         flexDirection: 'column',
         alignItems: 'center'
@@ -117,6 +247,41 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: 'bold',
         color: '#363636'
+    },
+    bottomToastContainer: {
+        position: 'absolute',
+        bottom: 24,
+        left: 0,
+        right: 0,
+        alignItems: 'center',
+        zIndex: 9999,
+    },
+    bottomToast: {
+        maxWidth: '85%',
+        borderRadius: 24,
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#16A34A',
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 8,
+        elevation: 8,
+    },
+    toastIcon: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '700',
+        marginRight: 8,
+    },
+    toastText: {
+        color: '#FFFFFF',
+        fontSize: 14,
+        fontWeight: '600',
+        textAlign: 'center',
     }
 });
 

@@ -3,11 +3,14 @@ import { StyleSheet, Text, View, Image, TouchableOpacity } from "react-native";
 import ItemPlaceholder from '../../assets/itemPlaceholder.png';
 
 const ItemCard = ({ item, onPress }) => {
-    const name = item?.name || 'White Oxford Shirt';
+    const name = item?.title || item?.name || 'White Oxford Shirt';
     const category = (item?.category || 'top').toLowerCase();
-    const colour = (item?.colour || 'white').toLowerCase();
+    const colour = (item?.colour || item?.color || '').toLowerCase();
     const pattern = (item?.pattern || 'solid').toLowerCase();
-    const subtitle = item ? `${category} - ${colour} - ${pattern}` : 'top - white - solid';
+    const fit = (item?.fit || '').toLowerCase();
+    const subtitle = item
+        ? (fit ? `${category} - ${pattern} - ${fit}` : `${category} - ${colour || 'white'} - ${pattern}`)
+        : 'top - white - solid';
 
     const cardContent = (
         <View style={styles.itemCard}>

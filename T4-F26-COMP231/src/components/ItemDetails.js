@@ -1,8 +1,10 @@
+//US10 - Capture a photo with a device camera (TSK01) & Upload a photo (TSK02)
 //US12 - Assign Item Category (TSK01, TSK02)
-//US15 - Tag Item Fit (TSK01)
+//US13 - Tag Item Colour (TSK01, TSK02)
 //US14 - Tag an Item Pattern (TSK01)
+//US15 - Tag Item Fit (TSK01)
 //US18 - Remove a clothing item (TSK01, TSK02)
-import { saveItem, deleteItem, fetchWardrobeItems } from '../api/items';
+import { saveItem, uploadPhoto, deleteItem, fetchWardrobeItems, getStoredItems } from '../api/items';
 import ItemCard from './ItemCard';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -15,9 +17,18 @@ import {
   Pressable,
   StyleSheet,
   Image,
+  Platform,
+  ActivityIndicator,
   Animated,
 } from 'react-native';
+import { CameraView, Camera } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import Logo from '../../assets/MyComboLogo.png';
+import { COLOURS, DEFAULT_COLOUR } from '../constants/colours';
+
+// TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
+// User 1 is Alex Morgan in the API's sample data.
+const CURRENT_USER_ID = 1;
 
 const CATEGORIES = [
   'Top',
@@ -75,42 +86,60 @@ function StaticField({ label, value, hint }) {
   );
 }
 
-export default function ItemDetails({ item = null, onRemove, onCancel, initialMode = null }) {
+export default function ItemDetails({ item = null, onRemove, onCancel, initialMode = null, initialPhotoUri = null }) {
   const [viewMode, setViewMode] = useState(item || initialMode === 'form' ? 'form' : 'list');
   const [selectedItem, setSelectedItem] = useState(item ?? null);
-  const [itemsList, setItemsList] = useState(DEFAULT_WARDROBE_ITEMS);
+  const [itemsList, setItemsList] = useState(getStoredItems);
+
+  const [photoUri, setPhotoUri] = useState(initialPhotoUri);
+  const [showCameraModal, setShowCameraModal] = useState(false);
+  const [facing, setFacing] = useState('back');
+  const [isUploading, setIsUploading] = useState(false);
+  const [photoBlobUrl, setPhotoBlobUrl] = useState(null);
+  const [uploadStatus, setUploadStatus] = useState(null);
+  const [topError, setTopError] = useState(null);
 
   const [category, setCategory] = useState(item?.category || 'Top');
   const [showCategories, setShowCategories] = useState(false);
+  const [colour, setColour] = useState(item?.colour || DEFAULT_COLOUR);
+  const [showColours, setShowColours] = useState(false);
   const [pattern, setPattern] = useState(item?.pattern || 'Solid');
   const [showPatterns, setShowPatterns] = useState(false);
   const [fit, setFit] = useState(item?.fit || 'Regular');
   const [showFits, setShowFits] = useState(false);
+
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState(null);
   const [collapsedSections, setCollapsedSections] = useState([]);
-  const [toastMessage, setToastMessage] = useState(null);
+  const [deleteToastMessage, setDeleteToastMessage] = useState(null);
+
+  const cameraRef = useRef(null);
   const toastTimeoutRef = useRef(null);
   const toastOpacity = useRef(new Animated.Value(0)).current;
+  const topErrorTimeoutRef = useRef(null);
+  const topErrorOpacity = useRef(new Animated.Value(0)).current;
+  const deleteToastTimeoutRef = useRef(null);
+  const deleteToastOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     return () => {
-      if (toastTimeoutRef.current) {
-        clearTimeout(toastTimeoutRef.current);
-      }
+      if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+      if (topErrorTimeoutRef.current) clearTimeout(topErrorTimeoutRef.current);
+      if (deleteToastTimeoutRef.current) clearTimeout(deleteToastTimeoutRef.current);
     };
   }, []);
 
-  const showToast = (message, autoHideMs = 4000) => {
+  const showToast = (type, message, autoHideMs = 4000) => {
     if (toastTimeoutRef.current) {
       clearTimeout(toastTimeoutRef.current);
     }
-    setToastMessage(message);
-    toastOpacity.setValue(0);
+    toastOpacity.stopAnimation();
+    setUploadStatus({ type, message });
+    toastOpacity.setValue(1);
     Animated.timing(toastOpacity, {
       toValue: 1,
       duration: 300,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
 
     if (autoHideMs > 0) {
@@ -118,13 +147,121 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
         Animated.timing(toastOpacity, {
           toValue: 0,
           duration: 400,
-          useNativeDriver: true,
-        }).start(() => {
-          setToastMessage(null);
+          useNativeDriver: Platform.OS !== 'web',
+        }).start(({ finished } = {}) => {
+          if (finished) {
+            setUploadStatus(null);
+          }
         });
       }, autoHideMs);
     }
   };
+
+  const hideToast = () => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
+    toastOpacity.stopAnimation();
+    Animated.timing(toastOpacity, {
+      toValue: 0,
+      duration: 250,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start(({ finished } = {}) => {
+      if (finished) {
+        setUploadStatus(null);
+      }
+    });
+  };
+
+  const showTopError = (message, autoHideMs = 4000) => {
+    if (topErrorTimeoutRef.current) {
+      clearTimeout(topErrorTimeoutRef.current);
+    }
+    topErrorOpacity.stopAnimation();
+    setTopError(message);
+    topErrorOpacity.setValue(1);
+    Animated.timing(topErrorOpacity, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+
+    if (autoHideMs > 0) {
+      topErrorTimeoutRef.current = setTimeout(() => {
+        Animated.timing(topErrorOpacity, {
+          toValue: 0,
+          duration: 400,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start(({ finished } = {}) => {
+          if (finished) {
+            setTopError(null);
+          }
+        });
+      }, autoHideMs);
+    }
+  };
+
+  const hideTopError = () => {
+    if (topErrorTimeoutRef.current) {
+      clearTimeout(topErrorTimeoutRef.current);
+    }
+    topErrorOpacity.stopAnimation();
+    Animated.timing(topErrorOpacity, {
+      toValue: 0,
+      duration: 250,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start(({ finished } = {}) => {
+      if (finished) {
+        setTopError(null);
+      }
+    });
+  };
+
+  const showGreenToast = (message, autoHideMs = 4000) => {
+    if (deleteToastTimeoutRef.current) {
+      clearTimeout(deleteToastTimeoutRef.current);
+    }
+    deleteToastOpacity.stopAnimation();
+    setDeleteToastMessage(message);
+    deleteToastOpacity.setValue(1);
+    Animated.timing(deleteToastOpacity, {
+      toValue: 1,
+      duration: 300,
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+
+    if (autoHideMs > 0) {
+      deleteToastTimeoutRef.current = setTimeout(() => {
+        Animated.timing(deleteToastOpacity, {
+          toValue: 0,
+          duration: 400,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start(({ finished } = {}) => {
+          if (finished) {
+            setDeleteToastMessage(null);
+          }
+        });
+      }, autoHideMs);
+    }
+  };
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const styleId = 'camera-full-view-style';
+      if (!document.getElementById(styleId)) {
+        const style = document.createElement('style');
+        style.id = styleId;
+        style.textContent = `
+          [data-testid="camera-preview-frame"] video,
+          div[data-testid="camera-preview-frame"] video,
+          video {
+            object-fit: contain !important;
+          }
+        `;
+        document.head.appendChild(style);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -149,21 +286,29 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   const handleSelectItem = (itm) => {
     setSelectedItem(itm);
     setCategory(itm.category || 'Top');
+    setColour(itm.colour || DEFAULT_COLOUR);
     setPattern(itm.pattern || 'Solid');
     setFit(itm.fit || 'Regular');
+    setPhotoUri(null);
+    setPhotoBlobUrl(itm.photoUrl || null);
+    hideToast();
+    hideTopError();
     setViewMode('form');
   };
 
   const handleOpenAddItem = () => {
     setSelectedItem(null);
-    setCategory('Top');
-    setPattern('Solid');
-    setFit('Regular');
+    resetForm();
+    hideToast();
+    hideTopError();
     setViewMode('form');
   };
 
   const handleBackToList = () => {
     setSelectedItem(null);
+    resetForm();
+    hideToast();
+    hideTopError();
     setViewMode('list');
     onCancel?.();
   };
@@ -185,57 +330,203 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     setItemsList((prev) => prev.filter((i) => i.id !== toRemove.id));
     onRemove?.(toRemove);
     setSelectedItem(null);
+    resetForm();
     setViewMode('list');
-    showToast(toRemove.name ? `"${toRemove.name}" removed from wardrobe.` : 'Item removed from wardrobe.');
+    showGreenToast(toRemove.name ? `"${toRemove.name}" removed from wardrobe.` : 'Item removed from wardrobe.');
+  };
+
+  const handleOpenCameraButton = async () => {
+    try {
+      if (Platform.OS !== 'web') {
+        const permission = await Camera.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert(
+            'Camera permission required',
+            'Please allow camera access to take a photo of your clothing item.'
+          );
+          return;
+        }
+      }
+      setShowCameraModal(true);
+    } catch (error) {
+      console.error('Error requesting camera permission:', error);
+      setShowCameraModal(true);
+    }
+  };
+
+  const handleCapturePicture = async () => {
+    if (cameraRef.current) {
+      try {
+        const photo = await cameraRef.current.takePictureAsync({
+          quality: 0.8,
+        });
+        if (photo && photo.uri) {
+          setPhotoUri(photo.uri);
+          setPhotoBlobUrl(null);
+          hideToast();
+          hideTopError();
+          setShowCameraModal(false);
+        }
+      } catch (error) {
+        console.error('Failed to capture picture:', error);
+        Alert.alert('Capture failed', 'Could not take photo. Please try again.');
+      }
+    }
+  };
+
+  const handleFlipCamera = () => {
+    setFacing((prev) => (prev === 'back' ? 'front' : 'back'));
+  };
+
+  const handleUploadPhoto = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert(
+          'Photo library permission required',
+          'Please allow photo library access to upload a photo of your clothing item.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const uri = result.assets[0].uri;
+        setPhotoUri(uri);
+        setPhotoBlobUrl(null);
+        hideToast();
+        hideTopError();
+      }
+    } catch (error) {
+      console.error('Failed to upload photo:', error);
+      Alert.alert('Upload failed', 'Could not select photo. Please try again.');
+    }
+  };
+
+  const resetForm = () => {
+    setPhotoUri(null);
+    setPhotoBlobUrl(null);
+    setCategory('Top');
+    setColour(DEFAULT_COLOUR);
+    setPattern('Solid');
+    setFit('Regular');
+  };
+
+  const handleCancel = () => {
+    resetForm();
+    hideToast();
+    hideTopError();
+    handleBackToList();
   };
 
   const handleSave = async () => {
-    const payload = {
-        name: selectedItem?.name || `${category} item`,
-        category: category,
-        pattern: pattern,
-        fit: fit,
+    if (!selectedItem && !photoUri) {
+      showTopError('Please upload or take a photo first.');
+      return;
+    }
+    hideTopError();
+
+    const itemToSave = {
+      id: selectedItem?.id,
+      name: selectedItem?.name || `${category} item`,
+      category: category,
+      colour: colour,
+      pattern: pattern,
+      fit: fit,
+      photoUrl: photoBlobUrl || selectedItem?.photoUrl || null,
     };
 
-    const result = await saveItem(payload);
+    let finalPhotoUrl = photoBlobUrl || selectedItem?.photoUrl || null;
+
+    if (photoUri) {
+      setIsUploading(true);
+      showToast('loading', 'Uploading photo to Blob Storage...', 0);
+      try {
+        const uploadRes = await uploadPhoto(photoUri);
+        if (uploadRes.success) {
+          finalPhotoUrl = uploadRes.photoUrl;
+          itemToSave.photoUrl = finalPhotoUrl;
+          showToast('success', 'Photo uploaded successfully!', 4000);
+          resetForm();
+        } else {
+          showToast('error', uploadRes.message || 'Upload failed', 4000);
+          Alert.alert('Upload failed', uploadRes.message || 'Could not upload photo.');
+          setIsUploading(false);
+          return;
+        }
+      } catch (err) {
+        console.error('Upload photo error:', err);
+        showToast('error', 'Upload failed', 4000);
+        Alert.alert('Upload error', 'Unable to connect to the server for photo upload.');
+        setIsUploading(false);
+        return;
+      } finally {
+        setIsUploading(false);
+      }
+    } else {
+      itemToSave.photoUrl = finalPhotoUrl;
+      resetForm();
+    }
+
+    const result = await saveItem(itemToSave);
 
     if (!result.success) {
-        Alert.alert('Validation error', result.message);
-        return;
+      Alert.alert('Validation error', result.message);
+      return;
     }
 
     Alert.alert('Success', result.message);
 
     if (selectedItem) {
       setItemsList((prev) =>
-        prev.map((i) => (i.id === selectedItem.id ? { ...i, category, pattern, fit } : i))
+        prev.map((i) =>
+          i.id === selectedItem.id
+            ? { ...i, category, colour, pattern, fit, photoUrl: finalPhotoUrl }
+            : i
+        )
       );
+      setSelectedItem(null);
+      setViewMode('list');
     } else {
       const newItem = {
         id: result.data?.id || Date.now(),
         name: `${category} item`,
         category,
+        colour,
         pattern,
         fit,
-        colour: 'White',
         formality: 'Casual',
+        photoUrl: finalPhotoUrl,
       };
       setItemsList((prev) => [newItem, ...prev]);
     }
-
-    setSelectedItem(null);
-    setViewMode('list');
   };
 
   return (
     <View style={styles.container}>
-      
+      {/* Top Error Message Popup */}
+      {topError ? (
+        <Animated.View
+          style={[styles.topToastContainer, { opacity: topErrorOpacity }]}
+          pointerEvents="none"
+        >
+          <View style={styles.topToast} testID="photo-upload-error">
+            <Text style={styles.toastIcon}>⚠</Text>
+            <Text style={styles.toastText}>{topError}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
+
       <View style={styles.header}>
         <Image source={Logo} style={styles.logoImg} />
         <Text style={styles.username}>Alex Morgan</Text>
       </View>
 
-      
       {viewMode === 'list' ? (
         <>
           <View style={styles.listHeaderRow}>
@@ -381,10 +672,58 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
             {selectedItem ? `Item: ${selectedItem.name}` : 'Classify your item'}
           </Text>
 
-          <View style={styles.photoPlaceholder}>
-            <Text style={styles.photoText}>
-              Accepted camera photo
-            </Text>
+          {photoUri ? (
+            <View style={styles.photoContainer}>
+              <Image
+                source={{ uri: photoUri }}
+                style={styles.photoImage}
+                resizeMode="contain"
+                accessibilityLabel="Captured clothing item photo"
+                testID="captured-photo"
+              />
+            </View>
+          ) : photoBlobUrl ? (
+            <View style={styles.photoContainer}>
+              <Image
+                source={{ uri: photoBlobUrl }}
+                style={styles.photoImage}
+                resizeMode="contain"
+                accessibilityLabel="Clothing item photo"
+                testID="captured-photo"
+              />
+            </View>
+          ) : (
+            <View style={styles.photoPlaceholder}>
+              <Text style={styles.photoText}>
+                No photo selected
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.photoButtonsRow}>
+            <TouchableOpacity
+              style={styles.photoActionButton}
+              onPress={handleOpenCameraButton}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Take photo"
+              testID="take-photo-button"
+            >
+              <Text style={styles.photoActionButtonText}>Take photo</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.photoActionButton, styles.uploadActionButton]}
+              onPress={handleUploadPhoto}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Upload photo"
+              testID="upload-photo-button"
+            >
+              <Text style={[styles.photoActionButtonText, styles.uploadActionButtonText]}>
+                Upload photo
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {/* Item Category dropdown */}
@@ -407,11 +746,22 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
             </Text>
           </View>
 
-          {/* Provisional static fields for other item attributes */}
-          <StaticField
-            label="Colour"
-            value={selectedItem?.colour || "White"}
-          />
+          {/* Item Colour dropdown */}
+          <View style={styles.field}>
+            <Text style={styles.label}>Colour</Text>
+
+            <TouchableOpacity
+              style={styles.select}
+              onPress={() => setShowColours(true)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Select colour"
+              testID="colour-select"
+            >
+              <Text style={styles.selectText}>{colour}</Text>
+              <Text style={styles.arrow}>▾</Text>
+            </TouchableOpacity>
+          </View>
 
           {/* Item pattern dropdown */}
           <View style={styles.field}>
@@ -453,54 +803,48 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
             </Text>
           </View>
 
-          {/* Provisional static fields for other item attributes */}
+          {/* Formality static field */}
           <StaticField
             label="Formality"
             value={selectedItem?.formality || "Business casual"}
             hint="Casual / Business casual / Formal"
           />
 
-          {/* Provisional static fields for buttons */}
+          {/* Action buttons */}
           <View style={styles.buttonContainer}>
-              <TouchableOpacity
-                  style={styles.saveButton}
-                  activeOpacity={0.7}
-                  onPress={handleSave}
-                  accessibilityRole="button"
-                  accessibilityLabel="Save item"
-                  testID="save-item-button"
-              >
-                  <Text style={styles.saveText}>
-                  Save item
-                  </Text>
-              </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.saveButton}
+              activeOpacity={0.7}
+              onPress={handleSave}
+              accessibilityRole="button"
+              accessibilityLabel="Save item"
+              testID="save-item-button"
+            >
+              <Text style={styles.saveText}>Save item</Text>
+            </TouchableOpacity>
 
-              <TouchableOpacity
-                  style={styles.cancelButton}
-                  activeOpacity={0.7}
-                  onPress={handleBackToList}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancel"
-                  testID="cancel-item-button"
-              >
-                  <Text style={styles.cancelButtonText}>
-                  Cancel
-                  </Text>
-              </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.cancelButton}
+              activeOpacity={0.7}
+              onPress={handleCancel}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              testID="cancel-item-button"
+            >
+              <Text style={styles.cancelButtonText}>Cancel</Text>
+            </TouchableOpacity>
           </View>
 
           {selectedItem && (
             <TouchableOpacity
-                style={styles.removeButton}
-                activeOpacity={0.7}
-                onPress={() => setShowRemoveConfirm(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Remove item"
-                testID="remove-item-button"
+              style={styles.removeButton}
+              activeOpacity={0.7}
+              onPress={() => setShowRemoveConfirm(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Remove item"
+              testID="remove-item-button"
             >
-                <Text style={styles.removeButtonText}>
-                Remove item
-                </Text>
+              <Text style={styles.removeButtonText}>Remove item</Text>
             </TouchableOpacity>
           )}
         </ScrollView>
@@ -520,9 +864,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
           />
 
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>
-              Select category
-            </Text>
+            <Text style={styles.modalTitle}>Select category</Text>
 
             {CATEGORIES.map((item) => (
               <TouchableOpacity
@@ -533,16 +875,55 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
                   setShowCategories(false);
                 }}
               >
-                <Text style={styles.optionText}>
-                  {item}
-                </Text>
-
-                {category === item && (
-                  <Text style={styles.checkmark}>✓</Text>
-                )}
+                <Text style={styles.optionText}>{item}</Text>
+                {category === item && <Text style={styles.checkmark}>✓</Text>}
               </TouchableOpacity>
             ))}
           </View>
+        </View>
+      </Modal>
+
+      {/* Item Colour dropdown */}
+      <Modal
+        visible={showColours}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowColours(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowColours(false)}
+          />
+
+          <ScrollView
+            style={[
+              styles.modalContent,
+              {
+                maxHeight: 360,
+                flexGrow: 0,
+              },
+            ]}
+            contentContainerStyle={{ paddingBottom: 28 }}
+            showsVerticalScrollIndicator
+          >
+            <Text style={styles.modalTitle}>Select colour</Text>
+
+            {COLOURS.map((item) => (
+              <TouchableOpacity
+                key={item}
+                style={styles.option}
+                onPress={() => {
+                  setColour(item);
+                  setShowColours(false);
+                }}
+                testID={`colour-option-${item}`}
+              >
+                <Text style={styles.optionText}>{item}</Text>
+                {colour === item && <Text style={styles.checkmark}>✓</Text>}
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
       </Modal>
 
@@ -559,7 +940,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
             onPress={() => setShowPatterns(false)}
           />
 
-          <ScrollView 
+          <ScrollView
             style={[
               styles.modalContent,
               {
@@ -573,9 +954,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
             ]}
             showsVerticalScrollIndicator
           >
-            <Text style={styles.modalTitle}>
-              Select pattern
-            </Text>
+            <Text style={styles.modalTitle}>Select pattern</Text>
 
             {PATTERNS.map((item) => (
               <TouchableOpacity
@@ -586,13 +965,8 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
                   setShowPatterns(false);
                 }}
               >
-                <Text style={styles.optionText}>
-                  {item}
-                </Text>
-
-                {pattern === item && (
-                  <Text style={styles.checkmark}>✓</Text>
-                )}
+                <Text style={styles.optionText}>{item}</Text>
+                {pattern === item && <Text style={styles.checkmark}>✓</Text>}
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -613,9 +987,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
           />
 
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>
-              Select fit
-            </Text>
+            <Text style={styles.modalTitle}>Select fit</Text>
 
             {FITS.map((item) => (
               <TouchableOpacity
@@ -626,18 +998,101 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
                   setShowFits(false);
                 }}
               >
-                <Text style={styles.optionText}>
-                  {item}
-                </Text>
-
-                {fit === item && (
-                  <Text style={styles.checkmark}>✓</Text>
-                )}
+                <Text style={styles.optionText}>{item}</Text>
+                {fit === item && <Text style={styles.checkmark}>✓</Text>}
               </TouchableOpacity>
             ))}
           </View>
         </View>
       </Modal>
+
+      {/* Camera Popup Modal */}
+      <Modal
+        visible={showCameraModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowCameraModal(false)}
+      >
+        <View style={styles.cameraModalBackdrop}>
+          <View style={styles.cameraModalBox} testID="camera-modal">
+            <View style={styles.cameraModalHeader}>
+              <Text style={styles.cameraModalTitle}>Take photo</Text>
+              <TouchableOpacity
+                style={styles.cameraFlipButton}
+                onPress={handleFlipCamera}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Flip camera"
+                testID="camera-flip-button"
+              >
+                <Text style={styles.cameraFlipButtonText}>Flip camera ↻</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View
+              style={styles.cameraPreviewFrame}
+              testID="camera-preview-frame"
+            >
+              <CameraView
+                ref={cameraRef}
+                style={styles.cameraView}
+                facing={facing}
+              />
+            </View>
+
+            <View style={styles.cameraModalFooter}>
+              <TouchableOpacity
+                style={styles.cameraCancelButton}
+                onPress={() => setShowCameraModal(false)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel"
+                testID="camera-cancel-button"
+              >
+                <Text style={styles.cameraCancelText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.cameraCaptureButton}
+                onPress={handleCapturePicture}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Take picture"
+                testID="camera-capture-button"
+              >
+                <Text style={styles.cameraCaptureText}>Take picture</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Bottom Popup Toast for Upload Message */}
+      {uploadStatus ? (
+        <Animated.View
+          style={[styles.bottomToastContainer, { opacity: toastOpacity }]}
+          pointerEvents="none"
+        >
+          <View
+            style={[
+              styles.bottomToast,
+              uploadStatus.type === 'success' && styles.bottomToastSuccess,
+              uploadStatus.type === 'error' && styles.bottomToastError,
+              uploadStatus.type === 'loading' && styles.bottomToastLoading,
+            ]}
+            testID="photo-upload-status"
+          >
+            {uploadStatus.type === 'loading' && (
+              <ActivityIndicator size="small" color="#FFFFFF" style={styles.toastSpinner} />
+            )}
+            {uploadStatus.type === 'success' && (
+              <Text style={styles.toastIcon}>✓</Text>
+            )}
+            <Text style={styles.toastText}>{uploadStatus.message}</Text>
+          </View>
+        </Animated.View>
+      ) : null}
+
       {/* Remove Item Confirmation Modal */}
       <Modal
         visible={showRemoveConfirm}
@@ -698,15 +1153,15 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
       </Modal>
 
       {/* Green Toast notification for deleted item with fade in and out */}
-      {toastMessage ? (
+      {deleteToastMessage ? (
         <Animated.View
-          style={[styles.bottomToastContainer, { opacity: toastOpacity }]}
+          style={[styles.bottomToastContainer, { opacity: deleteToastOpacity }]}
           testID="deleted-item-status"
           pointerEvents="none"
         >
-          <View style={styles.bottomToast}>
+          <View style={[styles.bottomToast, styles.bottomToastSuccess]}>
             <Text style={styles.toastIcon}>✓</Text>
-            <Text style={styles.toastText}>{toastMessage}</Text>
+            <Text style={styles.toastText}>{deleteToastMessage}</Text>
           </View>
         </Animated.View>
       ) : null}
@@ -717,7 +1172,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
 const styles = StyleSheet.create({
   logoImg: {
     height: 70,
-    width: 70
+    width: 70,
   },
   container: {
     flex: 1,
@@ -731,11 +1186,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderBottomWidth: 1,
     borderBottomColor: '#DDDDDD',
-  },
-  brand: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#222222',
   },
   username: {
     fontSize: 12,
@@ -765,6 +1215,199 @@ const styles = StyleSheet.create({
   photoText: {
     fontSize: 12,
     color: '#888888',
+  },
+  photoContainer: {
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  photoImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: 4,
+    backgroundColor: '#E8E8E8',
+  },
+  photoButtonsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 12,
+  },
+  photoActionButton: {
+    flex: 1,
+    height: 44,
+    backgroundColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoActionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  uploadActionButton: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#222222',
+  },
+  uploadActionButtonText: {
+    color: '#222222',
+  },
+  topToastContainer: {
+    position: 'absolute',
+    top: 16,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+  topToast: {
+    maxWidth: '85%',
+    borderRadius: 24,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#DC2626',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bottomToastContainer: {
+    position: 'absolute',
+    bottom: 24,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 9999,
+  },
+  bottomToast: {
+    maxWidth: '85%',
+    borderRadius: 24,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#16A34A',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  bottomToastSuccess: {
+    backgroundColor: '#16A34A',
+  },
+  bottomToastLoading: {
+    backgroundColor: '#1F2937',
+  },
+  bottomToastError: {
+    backgroundColor: '#DC2626',
+  },
+  toastSpinner: {
+    marginRight: 8,
+  },
+  toastIcon: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+    marginRight: 8,
+  },
+  toastText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  cameraModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  cameraModalBox: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  cameraModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cameraModalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#222222',
+  },
+  cameraFlipButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 4,
+    backgroundColor: '#EEEEEE',
+  },
+  cameraFlipButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  cameraPreviewFrame: {
+    width: '100%',
+    height: 320,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#000000',
+    marginBottom: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cameraView: {
+    width: '100%',
+    height: '100%',
+  },
+  cameraModalFooter: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  cameraCancelButton: {
+    flex: 1,
+    height: 44,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraCancelText: {
+    color: '#222222',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  cameraCaptureButton: {
+    flex: 2,
+    height: 44,
+    backgroundColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraCaptureText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
   field: {
     marginBottom: 12,
@@ -798,37 +1441,37 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   buttonContainer: {
-  flexDirection: 'row',
-  gap: 12,
-  marginTop: 15,
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 15,
   },
   cancelButton: {
-  flex: 1,
-  height: 48,
-  backgroundColor: '#FFFFFF',
-  borderWidth: 1,
-  borderColor: '#222222',
-  borderRadius: 4,
-  alignItems: 'center',
-  justifyContent: 'center',
+    flex: 1,
+    height: 48,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelButtonText: {
-  color: '#222222',
-  fontSize: 14,
-  fontWeight: '600',
+    color: '#222222',
+    fontSize: 14,
+    fontWeight: '600',
   },
   saveButton: {
-  flex: 1,
-  height: 48,
-  backgroundColor: '#222222',
-  borderRadius: 4,
-  alignItems: 'center',
-  justifyContent: 'center',
+    flex: 1,
+    height: 48,
+    backgroundColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   saveText: {
-  color: '#FFFFFF',
-  fontSize: 14,
-  fontWeight: '600',
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
   modalOverlay: {
     flex: 1,
@@ -840,6 +1483,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 8,
     padding: 20,
+  },
+  modalContentContainer: {
+    paddingBottom: 28,
   },
   modalTitle: {
     fontSize: 17,
@@ -1062,40 +1708,5 @@ const styles = StyleSheet.create({
     color: '#4B5563',
     marginRight: 8,
     fontWeight: '700',
-  },
-  bottomToastContainer: {
-    position: 'absolute',
-    bottom: 24,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 9999,
-  },
-  bottomToast: {
-    maxWidth: '85%',
-    borderRadius: 24,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#16A34A',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  toastIcon: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-    marginRight: 8,
-  },
-  toastText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
   },
 });
