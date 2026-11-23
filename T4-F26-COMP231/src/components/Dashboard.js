@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, Image, Pressable, ScrollView } from "react-nati
 import  Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
 import WardrobeSummary from './WardrobeSummary';
+import WeatherCard from './WeatherCard';
 
 /* To do:
     match style more
@@ -20,6 +21,9 @@ const Dashboard = ({ onNavigate }) => {
                 <Text>Goog morning, Alex</Text>
                 <Text>Today's recommendation - Work</Text>                
             </View>
+
+            <WeatherCard />
+            
             <View style={styles.reccomended}>
                 <ItemCard />
                 <ItemCard />
