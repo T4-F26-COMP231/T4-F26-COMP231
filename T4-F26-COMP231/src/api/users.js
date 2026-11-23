@@ -22,10 +22,8 @@ const sampleLockedAt = {};
  */
 export async function fetchUsers({ page = 1, pageSize = 20, token } = {}) {
   if (!API_URL) {
-    const start = (page - 1) * pageSize;
-    const slice = SAMPLE_USERS.slice(start, start + pageSize);
     return {
-      users: slice.map((u) => withRole({ ...u, isLocked: Boolean(sampleLockedAt[u.id]) })),
+      users: SAMPLE_USERS.map((u) => withRole({ ...u, isLocked: Boolean(sampleLockedAt[u.id]) })),
       totalCount: SAMPLE_USERS.length,
     };
   }

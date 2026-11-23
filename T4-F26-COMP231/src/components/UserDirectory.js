@@ -7,16 +7,12 @@ import PermissionsPanel from './PermissionsPanel';
 import RoleBadge from './RoleBadge';
 import UserProfilePanel from './UserProfilePanel';
 
-const PAGE_SIZE = 20;
-
 // User directory for the User Admin console.
 // US77 – list of all app users; US70 – Role column (User, Support, Admin);
 // US79 – tap a user to view their profile; US82 – edit their role and permissions from there;
 // US71 – lock their account from there (locked accounts are marked in the list).
 export default function UserDirectory() {
   const [users, setUsers] = useState([]);
-  const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
@@ -24,32 +20,11 @@ export default function UserDirectory() {
   const [panel, setPanel] = useState('profile');
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError(null);
-
-    fetchUsers({ page, pageSize: PAGE_SIZE })
-      .then((data) => {
-        if (active) {
-          setUsers(data.users);
-          setTotalCount(data.totalCount ?? 0);
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setError(err.message);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [page]);
+    fetchUsers()
+      .then(({ users }) => setUsers(users))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   if (selectedUser && panel === 'permissions') {
     return (
@@ -77,75 +52,22 @@ export default function UserDirectory() {
       />
     );
   }
-  if (loading && users.length === 0) {
+  if (loading) {
     return <ActivityIndicator style={styles.centered} />;
   }
-  if (error && users.length === 0) {
+  if (error) {
     return <Text style={[styles.centered, styles.error]}>{error}</Text>;
   }
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const isPrevDisabled = page <= 1 || loading;
-  const isNextDisabled = page >= totalPages || loading;
-
   return (
-    <View style={styles.container}>
-      <FlatList
-        data={users}
-        keyExtractor={(user) => String(user.id)}
-        ListHeaderComponent={HeaderRow}
-        stickyHeaderIndices={[0]}
-        renderItem={({ item }) => <UserRow user={item} onPress={() => { setPanel('profile'); setSelectedUser(item); }} />}
-        ListEmptyComponent={<Text style={styles.empty}>No users found.</Text>}
-        style={styles.list}
-      />
-      <View style={styles.paginationContainer} testID="pagination-controls">
-        <Pressable
-          style={({ pressed }) => [
-            styles.pageButton,
-            isPrevDisabled && styles.pageButtonDisabled,
-            pressed && !isPrevDisabled && styles.pageButtonPressed,
-          ]}
-          onPress={() => setPage((p) => Math.max(1, p - 1))}
-          disabled={isPrevDisabled}
-          accessibilityRole="button"
-          accessibilityLabel="Previous page"
-          testID="prev-page-button"
-        >
-          <Text style={[styles.pageButtonText, isPrevDisabled && styles.pageButtonTextDisabled]}>
-            Previous
-          </Text>
-        </Pressable>
-
-        <View style={styles.pageIndicatorContainer}>
-          <Text style={styles.pageIndicator} testID="page-indicator">
-            Page {page} of {totalPages}
-          </Text>
-          {totalCount > 0 && (
-            <Text style={styles.totalUsersText} testID="total-users-count">
-              {totalCount} {totalCount === 1 ? 'user' : 'users'}
-            </Text>
-          )}
-        </View>
-
-        <Pressable
-          style={({ pressed }) => [
-            styles.pageButton,
-            isNextDisabled && styles.pageButtonDisabled,
-            pressed && !isNextDisabled && styles.pageButtonPressed,
-          ]}
-          onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
-          disabled={isNextDisabled}
-          accessibilityRole="button"
-          accessibilityLabel="Next page"
-          testID="next-page-button"
-        >
-          <Text style={[styles.pageButtonText, isNextDisabled && styles.pageButtonTextDisabled]}>
-            Next
-          </Text>
-        </Pressable>
-      </View>
-    </View>
+    <FlatList
+      data={users}
+      keyExtractor={(user) => String(user.id)}
+      ListHeaderComponent={HeaderRow}
+      stickyHeaderIndices={[0]}
+      renderItem={({ item }) => <UserRow user={item} onPress={() => { setPanel('profile'); setSelectedUser(item); }} />}
+      ListEmptyComponent={<Text style={styles.empty}>No users found.</Text>}
+    />
   );
 }
 
@@ -179,13 +101,6 @@ function UserRow({ user, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  list: {
-    flex: 1,
-  },
   centered: {
     flex: 1,
     textAlign: 'center',
@@ -230,55 +145,5 @@ const styles = StyleSheet.create({
   roleCol: {
     flex: 2,
     gap: 4,
-  },
-  paginationContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#D0D5DD',
-    backgroundColor: '#FFFFFF',
-  },
-  pageButton: {
-    minHeight: 44,
-    minWidth: 84,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#D0D5DD',
-    backgroundColor: '#FFFFFF',
-  },
-  pageButtonDisabled: {
-    borderColor: '#EAECF0',
-    backgroundColor: '#F9FAFB',
-  },
-  pageButtonPressed: {
-    backgroundColor: '#F2F4F7',
-  },
-  pageButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#344054',
-  },
-  pageButtonTextDisabled: {
-    color: '#98A2B3',
-  },
-  pageIndicatorContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pageIndicator: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#344054',
-  },
-  totalUsersText: {
-    fontSize: 11,
-    color: '#667085',
-    marginTop: 2,
   },
 });

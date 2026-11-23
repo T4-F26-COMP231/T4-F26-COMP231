@@ -58,9 +58,6 @@ else
 builder.Services.AddSingleton<DailyOutfitCache>();
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Blob Storage for clothing item photos (US10, US11)
-builder.Services.AddSingleton<IBlobStorageService, AzureBlobStorageService>();
-
 builder.Services.AddControllers()
     // Send enums as text, e.g. "role": "Admin" instead of "role": 2.
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
