@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { StyleSheet, Text, View, Image, Pressable, ScrollView, Animated } from "react-native";
 import  Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
+import TodaysRec from './TodaysRec';
 import WardrobeSummary from './WardrobeSummary';
 import SaveOutfitDialog from './SaveOutfitDialog';
 import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
@@ -140,8 +141,6 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     );
 }
 
-//no ai generated code here boss
-
 const styles = StyleSheet.create({
     container: {
         flex: 1,
@@ -200,6 +199,12 @@ const styles = StyleSheet.create({
         borderColor: '#363636',
         borderWidth: 1,
         padding: 8
+    },
+    cancelButtonPressed: {
+        backgroundColor: '#F2F4F7',
+    },
+    buttonDisabled: {
+        opacity: 0.6,
     },
     buttonsContainer: {
         flexDirection: 'column',
