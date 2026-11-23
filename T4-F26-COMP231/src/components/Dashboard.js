@@ -1,18 +1,62 @@
-import React, { Component, useState } from 'react';
-import { StyleSheet, Text, View, Image, Pressable, ScrollView } from "react-native";
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View, Image, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import  Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
 import TodaysRec from './TodaysRec';
 import WardrobeSummary from './WardrobeSummary';
+import { fetchDailyOutfit, replaceDailyOutfit } from '../api/dashboard';
 
 /* To do:
     match style more
     connect user to backend 
 */
 
-const Dashboard = ({ onNavigate }) => {
+const Dashboard = ({ onNavigate, userId = 1 }) => {
+    const [outfit, setOutfit] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [replacing, setReplacing] = useState(false);
+    const [error, setError] = useState(null);
 
-    const [regenerateKey, setRegenerateKey] = useState(0);
+    useEffect(() => {
+        let active = true;
+        setLoading(true);
+        fetchDailyOutfit({ userId })
+            .then((data) => {
+                if (active) {
+                    setOutfit(data);
+                }
+            })
+            .catch((err) => {
+                if (active) {
+                    setError(err.message);
+                }
+            })
+            .finally(() => {
+                if (active) {
+                    setLoading(false);
+                }
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [userId]);
+
+    const handleReplace = async () => {
+        if (replacing) return;
+        setReplacing(true);
+        setError(null);
+        try {
+            const newOutfit = await replaceDailyOutfit({ userId });
+            setOutfit(newOutfit);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setReplacing(false);
+        }
+    };
+
+    const items = outfit?.items ?? [];
 
     return (
         <ScrollView>
@@ -24,13 +68,45 @@ const Dashboard = ({ onNavigate }) => {
                 <Text>Goog morning, Alex</Text>
                 <Text>Today's recommendation - Work</Text>                
             </View>
-            <TodaysRec key={regenerateKey} />
+            <View style={styles.reccomended} testID="daily-outfit-container">
+                {loading && !outfit ? (
+                    <ActivityIndicator style={{ padding: 24 }} />
+                ) : items.length > 0 ? (
+                    items.map((item) => (
+                        <ItemCard key={item.id} item={item} />
+                    ))
+                ) : (
+                    <>
+                        <ItemCard />
+                        <ItemCard />
+                        <ItemCard />
+                    </>
+                )}
+            </View>
+            {error && (
+                <Text style={styles.errorText}>{error}</Text>
+            )}
             <View style={styles.buttonsContainer}>
                 <Pressable style={styles.button}>
                     <Text style={styles.buttonText}>Save today's outfit</Text>
                 </Pressable>
-                <Pressable style={styles.cancelButton} onPress={() => setRegenerateKey(prev => prev + 1)}>
-                    <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
+                <Pressable
+                    style={({ pressed }) => [
+                        styles.cancelButton,
+                        pressed && !replacing && styles.cancelButtonPressed,
+                        replacing && styles.buttonDisabled,
+                    ]}
+                    onPress={handleReplace}
+                    disabled={replacing}
+                    accessibilityRole="button"
+                    accessibilityLabel="Replace Suggestion"
+                    testID="replace-outfit-button"
+                >
+                    {replacing ? (
+                        <ActivityIndicator color="#363636" size="small" />
+                    ) : (
+                        <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
+                    )}
                 </Pressable>
             </View>
             {/* US02 TSK02 – wardrobe summary and account shortcut */}
@@ -98,6 +174,12 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         padding: 8
     },
+    cancelButtonPressed: {
+        backgroundColor: '#F2F4F7',
+    },
+    buttonDisabled: {
+        opacity: 0.6,
+    },
     buttonsContainer: {
         flexDirection: 'column',
         alignItems: 'center'
@@ -111,7 +193,13 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: 'bold',
         color: '#363636'
-    }
+    },
+    errorText: {
+        color: '#B42318',
+        textAlign: 'center',
+        marginTop: 8,
+        paddingHorizontal: 16,
+    },
 });
 
 export default Dashboard;
