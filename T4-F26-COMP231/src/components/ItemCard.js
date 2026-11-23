@@ -8,8 +8,10 @@ const ItemCard = ({ item, onPress }) => {
     const colour = (item?.colour || item?.color || '').toLowerCase();
     const pattern = (item?.pattern || 'solid').toLowerCase();
     const fit = (item?.fit || '').toLowerCase();
+    // US13 – the colour tag is part of the line under the name: "top - navy - solid - regular".
+    // A tag the item does not have is left out.
     const subtitle = item
-        ? (fit ? `${category} - ${pattern} - ${fit}` : `${category} - ${colour || 'white'} - ${pattern}`)
+        ? [category, colour, pattern, fit].filter(Boolean).join(' - ')
         : 'top - white - solid';
 
     const cardContent = (

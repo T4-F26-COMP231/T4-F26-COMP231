@@ -3,6 +3,7 @@
 //US13 - Tag Item Colour (TSK01, TSK02)
 //US14 - Tag an Item Pattern (TSK01)
 //US15 - Tag Item Fit (TSK01)
+//US16 - Tag Item Formality (TSK01)
 //US18 - Remove a clothing item (TSK01, TSK02)
 import { saveItem, uploadPhoto, deleteItem, fetchWardrobeItems, getStoredItems } from '../api/items';
 import ItemCard from './ItemCard';
@@ -25,6 +26,7 @@ import { CameraView, Camera } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import Logo from '../../assets/MyComboLogo.png';
 import { COLOURS, DEFAULT_COLOUR } from '../constants/colours';
+import { FORMALITIES, DEFAULT_FORMALITY, formalityLabel, normalizeFormality } from '../constants/formalities';
 
 // TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
 // User 1 is Alex Morgan in the API's sample data.
@@ -71,21 +73,6 @@ const DEFAULT_WARDROBE_ITEMS = [
   { id: 7, name: 'Brown leather belt', category: 'Accessory', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
 ];
 
-function StaticField({ label, value, hint }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-
-      <View style={styles.select}>
-        <Text style={styles.selectText}>{value}</Text>
-        <Text style={styles.arrow}>▾</Text>
-      </View>
-
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
-    </View>
-  );
-}
-
 export default function ItemDetails({ item = null, onRemove, onCancel, initialMode = null, initialPhotoUri = null }) {
   const [viewMode, setViewMode] = useState(item || initialMode === 'form' ? 'form' : 'list');
   const [selectedItem, setSelectedItem] = useState(item ?? null);
@@ -107,6 +94,8 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   const [showPatterns, setShowPatterns] = useState(false);
   const [fit, setFit] = useState(item?.fit || 'Regular');
   const [showFits, setShowFits] = useState(false);
+  const [formality, setFormality] = useState(normalizeFormality(item?.formality) ?? DEFAULT_FORMALITY);
+  const [showFormalities, setShowFormalities] = useState(false);
 
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState(null);
@@ -289,6 +278,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     setColour(itm.colour || DEFAULT_COLOUR);
     setPattern(itm.pattern || 'Solid');
     setFit(itm.fit || 'Regular');
+    setFormality(normalizeFormality(itm.formality) ?? DEFAULT_FORMALITY);
     setPhotoUri(null);
     setPhotoBlobUrl(itm.photoUrl || null);
     hideToast();
@@ -415,6 +405,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     setColour(DEFAULT_COLOUR);
     setPattern('Solid');
     setFit('Regular');
+    setFormality(DEFAULT_FORMALITY);
   };
 
   const handleCancel = () => {
@@ -803,12 +794,26 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
             </Text>
           </View>
 
-          {/* Formality static field */}
-          <StaticField
-            label="Formality"
-            value={selectedItem?.formality || "Business casual"}
-            hint="Casual / Business casual / Formal"
-          />
+          {/* Item Formality dropdown */}
+          <View style={styles.field}>
+            <Text style={styles.label}>Formality</Text>
+
+            <TouchableOpacity
+              style={styles.select}
+              onPress={() => setShowFormalities(true)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Select formality"
+              testID="formality-select"
+            >
+              <Text style={styles.selectText}>{formalityLabel(formality)}</Text>
+              <Text style={styles.arrow}>▾</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.hint}>
+              Casual / Business casual / Formal
+            </Text>
+          </View>
 
           {/* Action buttons */}
           <View style={styles.buttonContainer}>
@@ -1000,6 +1005,40 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
               >
                 <Text style={styles.optionText}>{item}</Text>
                 {fit === item && <Text style={styles.checkmark}>✓</Text>}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Item Formality dropdown */}
+      <Modal
+        visible={showFormalities}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowFormalities(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowFormalities(false)}
+          />
+
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Select formality</Text>
+
+            {FORMALITIES.map(({ value, label }) => (
+              <TouchableOpacity
+                key={value}
+                style={styles.option}
+                onPress={() => {
+                  setFormality(value);
+                  setShowFormalities(false);
+                }}
+                testID={`formality-option-${value}`}
+              >
+                <Text style={styles.optionText}>{label}</Text>
+                {formality === value && <Text style={styles.checkmark}>✓</Text>}
               </TouchableOpacity>
             ))}
           </View>
