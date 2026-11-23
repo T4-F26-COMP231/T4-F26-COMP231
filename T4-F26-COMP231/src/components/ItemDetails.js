@@ -3,7 +3,7 @@
 //US13 - Tag Item Colour (TSK01, TSK02)
 //US14 - Tag an Item Pattern (TSK01)
 //US15 - Tag Item Fit (TSK01)
-//US16 - Tag Item Formality (TSK01)
+//US16 - Tag Item Formality (TSK01, TSK02)
 //US18 - Remove a clothing item (TSK01, TSK02)
 import { saveItem, uploadPhoto, deleteItem, fetchWardrobeItems, getStoredItems } from '../api/items';
 import ItemCard from './ItemCard';
@@ -429,6 +429,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
       colour: colour,
       pattern: pattern,
       fit: fit,
+      formality: formality,
       photoUrl: photoBlobUrl || selectedItem?.photoUrl || null,
     };
 
@@ -477,7 +478,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
       setItemsList((prev) =>
         prev.map((i) =>
           i.id === selectedItem.id
-            ? { ...i, category, colour, pattern, fit, photoUrl: finalPhotoUrl }
+            ? { ...i, category, colour, pattern, fit, formality, photoUrl: finalPhotoUrl }
             : i
         )
       );
@@ -491,7 +492,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
         colour,
         pattern,
         fit,
-        formality: 'Casual',
+        formality,
         photoUrl: finalPhotoUrl,
       };
       setItemsList((prev) => [newItem, ...prev]);

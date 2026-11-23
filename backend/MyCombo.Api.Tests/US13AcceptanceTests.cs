@@ -33,7 +33,7 @@ public class US13AcceptanceTests(IsolatedApiFactory factory) : IClassFixture<Iso
 
         // Tag a shirt as "Navy" and save, as the add-item screen does.
         var response = await SaveItemAsync(
-            new { userId, category = "Top", colour = "Navy", pattern = "Solid", fit = "Regular" });
+            new { userId, category = "Top", colour = "Navy", pattern = "Solid", fit = "Regular", formality = "Casual" });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var saved = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -53,7 +53,7 @@ public class US13AcceptanceTests(IsolatedApiFactory factory) : IClassFixture<Iso
 
         foreach (var colour in FixedColours)
         {
-            var response = await SaveItemAsync(new { userId, category = "Top", colour });
+            var response = await SaveItemAsync(new { userId, category = "Top", colour, formality = "Casual" });
 
             Assert.True(response.StatusCode == HttpStatusCode.Created,
                 $"\"{colour}\" was refused (HTTP {(int)response.StatusCode}).");
@@ -71,7 +71,7 @@ public class US13AcceptanceTests(IsolatedApiFactory factory) : IClassFixture<Iso
     {
         var userId = await AddUserAsync("Jamie");
 
-        var response = await SaveItemAsync(new { userId, category = "Top", colour });
+        var response = await SaveItemAsync(new { userId, category = "Top", colour, formality = "Casual" });
 
         await AssertInvalidColourAsync(response);
         Assert.Empty(await ItemsOfAsync(userId));
@@ -82,7 +82,7 @@ public class US13AcceptanceTests(IsolatedApiFactory factory) : IClassFixture<Iso
     {
         var userId = await AddUserAsync("Alexis");
 
-        var response = await SaveItemAsync(new { userId, category = "Top", pattern = "Solid", fit = "Regular" });
+        var response = await SaveItemAsync(new { userId, category = "Top", pattern = "Solid", fit = "Regular", formality = "Casual" });
 
         await AssertInvalidColourAsync(response);
         Assert.Empty(await ItemsOfAsync(userId));
