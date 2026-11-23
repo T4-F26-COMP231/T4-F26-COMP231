@@ -19,6 +19,20 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow MyCombo to access your camera to take photos of your clothing items."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow MyCombo to access your photos to upload clothing item photos."
+        }
+      ]
+    ]
   }
 }

@@ -71,3 +71,11 @@ POST {{MyCombo.Api_HostAddress}}/api/admin/users/4/unlock
 X-User-Id: 3
 
 ###
+
+### US13 – Add a navy top to Alex Morgan's wardrobe (the colour must be in the fixed list)
+POST {{MyCombo.Api_HostAddress}}/api/wardrobe
+Content-Type: application/json
+
+{ "userId": 1, "category": "Top", "colour": "Navy", "pattern": "Solid", "fit": "Regular" }
+
+###

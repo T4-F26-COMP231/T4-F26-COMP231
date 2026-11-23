@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, Image, Pressable, ScrollView, ActivityIndicator } from "react-native";
 import  Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
+import TodaysRec from './TodaysRec';
 import WardrobeSummary from './WardrobeSummary';
 import { fetchDailyOutfit, replaceDailyOutfit } from '../api/dashboard';
 
@@ -113,8 +114,6 @@ const Dashboard = ({ onNavigate, userId = 1 }) => {
         </ScrollView>
     );
 }
-
-//no ai generated code here boss
 
 const styles = StyleSheet.create({
     container: {
