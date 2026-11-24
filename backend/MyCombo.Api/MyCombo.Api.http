@@ -1,33 +1,33 @@
-@MyCombo.Api_HostAddress = http://localhost:5127
+@baseUrl = http://localhost:5127
 
 ### US70 – user directory with each user's role
-GET {{MyCombo.Api_HostAddress}}/api/admin/users?page=1&pageSize=20
+GET {{baseUrl}}/api/admin/users?page=1&pageSize=20
 X-User-Id: 3
 Accept: application/json
 
 ### US79 – One user's profile (Alex Morgan), as the User Admin
-GET {{MyCombo.Api_HostAddress}}/api/admin/users/1
+GET {{baseUrl}}/api/admin/users/1
 X-User-Id: 3
 Accept: application/json
 
 ###
 
 ### US07 – save preferred styles for user 1
-PUT {{MyCombo.Api_HostAddress}}/api/users/1/preferred-styles
+PUT {{baseUrl}}/api/users/1/preferred-styles
 Content-Type: application/json
 
 { "styles": ["SmartCasual"] }
 
 ### US07 – read preferred styles for user 1
-GET {{MyCombo.Api_HostAddress}}/api/users/1/preferred-styles
+GET {{baseUrl}}/api/users/1/preferred-styles
 Accept: application/json
 
 ### US31 – saved outfits for user 1 (Alex Morgan)
-GET {{MyCombo.Api_HostAddress}}/api/users/1/outfits
+GET {{baseUrl}}/api/users/1/outfits
 Accept: application/json
 
 ### US30 – save a generated outfit for user 1 (Alex Morgan)
-POST {{MyCombo.Api_HostAddress}}/api/users/1/outfits
+POST {{baseUrl}}/api/users/1/outfits
 Content-Type: application/json
 
 {
@@ -39,51 +39,51 @@ Content-Type: application/json
 ###
 
 ### US82 – permissions each role can hold (as Jordan Patel, User Admin)
-GET {{MyCombo.Api_HostAddress}}/api/admin/permissions
+GET {{baseUrl}}/api/admin/permissions
 X-User-Id: 3
 
 ### US82 – Sam Lee's role and permissions
-GET {{MyCombo.Api_HostAddress}}/api/admin/users/2/permissions
+GET {{baseUrl}}/api/admin/users/2/permissions
 X-User-Id: 3
 
 ### US82 – revoke Sam's ReplyToTickets permission
-PUT {{MyCombo.Api_HostAddress}}/api/admin/users/2/permissions
+PUT {{baseUrl}}/api/admin/users/2/permissions
 X-User-Id: 3
 Content-Type: application/json
 
 { "role": "Support", "permissions": ["ViewTickets"] }
 
 ### US02 – Home Dashboard: wardrobe summary and account shortcut for Alex Morgan
-GET {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/summary
+GET {{baseUrl}}/api/users/1/dashboard/summary
 Accept: application/json
 
 ### US02 – Home Dashboard: today's outfit for Alex Morgan (cached for the day; date is the app's local date)
-GET {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/daily-outfit
+GET {{baseUrl}}/api/users/1/dashboard/daily-outfit
 Accept: application/json
 
 ### US41 – Replace today's outfit for Alex Morgan with a new suggestion
-POST {{MyCombo.Api_HostAddress}}/api/users/1/dashboard/daily-outfit/replace
+POST {{baseUrl}}/api/users/1/dashboard/daily-outfit/replace
 Accept: application/json
 
 ###
 
 ### US71 – Lock Chris Wong's account, as the User Admin
-POST {{MyCombo.Api_HostAddress}}/api/admin/users/4/lock
+POST {{baseUrl}}/api/admin/users/4/lock
 X-User-Id: 3
 
 ### US71 – Sign-in check as Chris: 401 "Account locked" while the account is locked
-GET {{MyCombo.Api_HostAddress}}/api/auth/me
+GET {{baseUrl}}/api/auth/me
 X-User-Id: 4
 Accept: application/json
 
 ### US72 – Unlock Chris Wong's account, as the User Admin (then the sign-in check above succeeds)
-POST {{MyCombo.Api_HostAddress}}/api/admin/users/4/unlock
+POST {{baseUrl}}/api/admin/users/4/unlock
 X-User-Id: 3
 
 ###
 
 ### US13 – Add a navy top to Alex Morgan's wardrobe (the colour must be in the fixed list)
-POST {{MyCombo.Api_HostAddress}}/api/wardrobe
+POST {{baseUrl}}/api/wardrobe
 Content-Type: application/json
 
 { "userId": 1, "category": "Top", "colour": "Navy", "pattern": "Solid", "fit": "Regular", "formality": "BusinessCasual" }

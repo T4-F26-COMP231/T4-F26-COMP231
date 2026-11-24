@@ -10,6 +10,34 @@ dotnet test                        # run the tests
 dotnet run --project MyCombo.Api   # API on http://localhost:5127
 ```
 
+You can ignore the warning `Failed to determine the https port for redirect`. The API runs on plain HTTP locally.
+
+To run the API together with the app, see [Run the app locally](../T4-F26-COMP231/README.md#run-the-app-locally).
+
+### Weather API key (user secret)
+
+The Home screen weather (US34) calls WeatherAPI.com from the API, so the API needs a key. Without one, `GET /api/weather` returns 500 "Weather-api-key is not configured". Everything else still works.
+
+Store the key once as a .NET **user secret**. It is saved in your Windows profile, not in the repo:
+
+```powershell
+cd backend
+dotnet user-secrets set "Weather-api-key" "<key>" --project MyCombo.Api
+dotnet user-secrets list --project MyCombo.Api     # check it
+```
+
+Ask a teammate for the key in a direct message, or get a free one at https://www.weatherapi.com (My Account → API Key). To change it, run `set` again; restart the API after any change.
+
+Never put the key in `appsettings*.json`, `launchSettings.json`, the app's `.env.local`, a commit or a group chat.
+
+In Azure, the key can come from Key Vault instead: when `WeatherKeyVaultUri` is set, `Program.cs` loads the vault's secrets.
+
+### Send requests from VS Code
+
+`MyCombo.Api/MyCombo.Api.http` has sample requests for most endpoints. In VS Code, install the **REST Client** extension (Huachao Mao), open the file and click **Send Request** above a request. The `X-User-Id` header sets who is calling (see below). Visual Studio can open the same file.
+
+Use `{{baseUrl}}` for the host in new requests. REST Client does not accept variable names with a dot, like Visual Studio's default `MyCombo.Api_HostAddress`.
+
 With no connection string, the API uses a temporary **in-memory database** with 4 sample users.
 Data is lost when the API stops. To use a real SQL Server database, see below.
 
