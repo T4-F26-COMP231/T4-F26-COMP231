@@ -3,8 +3,10 @@
 // US14 - Tag an Item Pattern
 // US15 - Tag Item Fit (TSK02)
 // US13 - Tag Item Colour (TSK02)
+// US16 - Tag Item Formality (TSK02)
 // US18 - Delete a clothing item (TSK02)
 import { COLOURS } from '../constants/colours';
+import { normalizeFormality } from '../constants/formalities';
 
 // Base URL of the ASP.NET Core Web API, e.g. set in a .env file:
 //   EXPO_PUBLIC_API_URL=https://<your-app-service>.azurewebsites.net
@@ -111,6 +113,15 @@ export const saveItem = async (item) => {
     };
   }
 
+  // Validate formality
+  const formality = normalizeFormality(item.formality);
+  if (!formality) {
+    return {
+      success: false,
+      message: 'Please select a valid formality.',
+    };
+  }
+
   // Frontend validation only
   const savedItem = {
     id: item.id || Date.now(),
@@ -120,7 +131,7 @@ export const saveItem = async (item) => {
     colour: item.colour,
     pattern: item.pattern,
     fit: item.fit,
-    formality: item.formality || 'Casual',
+    formality,
     photoUrl: item.photoUrl || null,
   };
 
