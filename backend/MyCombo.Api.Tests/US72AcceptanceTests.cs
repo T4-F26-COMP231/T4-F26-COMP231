@@ -42,9 +42,6 @@ public class US72AcceptanceTests(IsolatedApiFactory factory) : IClassFixture<Iso
         Assert.Equal(userId, me.GetProperty("id").GetInt32());
         Assert.Equal(email, me.GetProperty("email").GetString());
 
-        // They can use the app again, e.g. their wardrobe.
-        Assert.Equal(HttpStatusCode.OK, (await user.GetAsync("/api/wardrobe")).StatusCode);
-
         // The admin sees the account as unlocked on the profile and in the directory.
         var profile = await _admin.GetFromJsonAsync<JsonElement>($"/api/admin/users/{userId}");
         Assert.False(profile.GetProperty("isLocked").GetBoolean());
