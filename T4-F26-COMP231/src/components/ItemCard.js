@@ -10,10 +10,11 @@ const ItemCard = ({ item, onPress }) => {
     const pattern = (item?.pattern || 'solid').toLowerCase();
     const fit = (item?.fit || '').toLowerCase();
     const formality = formalityLabel(item?.formality).toLowerCase();
-    // US13, US16 – the colour and formality tags are part of the line under the name: "top - navy - solid - regular - formal".
+    const waterproof = item?.isWaterproof ? 'waterproof' : '';
+    // US13, US16, US36 – the colour, formality and waterproof tags are part of the line under the name: "top - navy - solid - regular - formal - waterproof".
     // A tag the item does not have is left out.
     const subtitle = item
-        ? [category, colour, pattern, fit, formality].filter(Boolean).join(' - ')
+        ? [category, colour, pattern, fit, formality, waterproof].filter(Boolean).join(' - ')
         : 'top - white - solid';
 
     const cardContent = (

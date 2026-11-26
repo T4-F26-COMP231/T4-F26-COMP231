@@ -45,6 +45,7 @@ public class WardrobeController : ControllerBase
                 i.Pattern,
                 Fit = i.Fit.HasValue ? i.Fit.Value.ToString() : null,
                 Formality = i.Formality.HasValue ? i.Formality.Value.ToString() : null,
+                i.IsWaterproof,
                 i.CreatedAt
             })
             .ToListAsync(ct);
@@ -70,6 +71,7 @@ public class WardrobeController : ControllerBase
             item.Pattern,
             Fit = item.Fit.HasValue ? item.Fit.Value.ToString() : null,
             Formality = item.Formality.HasValue ? item.Formality.Value.ToString() : null,
+            item.IsWaterproof,
             item.CreatedAt
         });
     }
@@ -189,7 +191,8 @@ public class WardrobeController : ControllerBase
             Colour = request.Colour,
             Pattern = request.Pattern,
             Fit = request.Fit,
-            Formality = request.Formality
+            Formality = request.Formality,
+            IsWaterproof = request.IsWaterproof
         };
 
         _context.ClothingItems.Add(item);
@@ -205,7 +208,8 @@ public class WardrobeController : ControllerBase
             item.Colour,
             item.Pattern,
             item.Fit,
-            item.Formality
+            item.Formality,
+            item.IsWaterproof
         });
     }
 

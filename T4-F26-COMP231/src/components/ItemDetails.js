@@ -5,6 +5,7 @@
 //US15 - Tag Item Fit (TSK01)
 //US16 - Tag Item Formality (TSK01, TSK02)
 //US18 - Remove a clothing item (TSK01, TSK02)
+//US36 - Waterproof flag (TSK01)
 import { saveItem, uploadPhoto, deleteItem, fetchWardrobeItems, getStoredItems } from '../api/items';
 import ItemCard from './ItemCard';
 import React, { useState, useEffect, useRef } from 'react';
@@ -96,6 +97,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   const [showFits, setShowFits] = useState(false);
   const [formality, setFormality] = useState(normalizeFormality(item?.formality) ?? DEFAULT_FORMALITY);
   const [showFormalities, setShowFormalities] = useState(false);
+  const [isWaterproof, setIsWaterproof] = useState(Boolean(item?.isWaterproof));
 
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState(null);
@@ -279,6 +281,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     setPattern(itm.pattern || 'Solid');
     setFit(itm.fit || 'Regular');
     setFormality(normalizeFormality(itm.formality) ?? DEFAULT_FORMALITY);
+    setIsWaterproof(Boolean(itm.isWaterproof));
     setPhotoUri(null);
     setPhotoBlobUrl(itm.photoUrl || null);
     hideToast();
@@ -406,6 +409,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     setPattern('Solid');
     setFit('Regular');
     setFormality(DEFAULT_FORMALITY);
+    setIsWaterproof(false);
   };
 
   const handleCancel = () => {
@@ -430,6 +434,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
       pattern: pattern,
       fit: fit,
       formality: formality,
+      isWaterproof: isWaterproof,
       photoUrl: photoBlobUrl || selectedItem?.photoUrl || null,
     };
 
@@ -478,7 +483,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
       setItemsList((prev) =>
         prev.map((i) =>
           i.id === selectedItem.id
-            ? { ...i, category, colour, pattern, fit, formality, photoUrl: finalPhotoUrl }
+            ? { ...i, category, colour, pattern, fit, formality, isWaterproof, photoUrl: finalPhotoUrl }
             : i
         )
       );
@@ -493,6 +498,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
         pattern,
         fit,
         formality,
+        isWaterproof,
         photoUrl: finalPhotoUrl,
       };
       setItemsList((prev) => [newItem, ...prev]);
@@ -813,6 +819,24 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
 
             <Text style={styles.hint}>
               Casual / Business casual / Formal
+            </Text>
+          </View>
+
+          {/* Item Waterproof tick box */}
+          <View style={styles.field}>
+            <Pressable
+              style={styles.select}
+              onPress={() => setIsWaterproof((current) => !current)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: isWaterproof }}
+              accessibilityLabel="Waterproof"
+              testID="waterproof-checkbox"
+            >
+              <Text style={styles.selectText}>{isWaterproof ? '☑' : '☐'} Waterproof</Text>
+            </Pressable>
+
+            <Text style={styles.hint}>
+              Tick it for items that keep you dry in rain or snow
             </Text>
           </View>
 

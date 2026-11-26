@@ -22,4 +22,6 @@ public class CreateWardrobeItemDto
     public ItemFit? Fit { get; set; }
 
     public ItemFormality? Formality { get; set; }
+
+    public bool IsWaterproof { get; set; }
 }
