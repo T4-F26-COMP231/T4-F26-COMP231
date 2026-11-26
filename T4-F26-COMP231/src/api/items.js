@@ -5,6 +5,7 @@
 // US13 - Tag Item Colour (TSK02)
 // US16 - Tag Item Formality (TSK02)
 // US18 - Delete a clothing item (TSK02)
+// US36 - Waterproof flag (TSK01)
 import { COLOURS } from '../constants/colours';
 import { normalizeFormality } from '../constants/formalities';
 
@@ -132,6 +133,7 @@ export const saveItem = async (item) => {
     pattern: item.pattern,
     fit: item.fit,
     formality,
+    isWaterproof: Boolean(item.isWaterproof),
     photoUrl: item.photoUrl || null,
   };
 
