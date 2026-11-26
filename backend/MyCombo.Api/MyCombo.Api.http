@@ -100,4 +100,8 @@ Content-Type: application/json
 
 { "userId": 1, "name": "Navy rain jacket", "category": "Top", "colour": "Navy", "pattern": "Solid", "fit": "Regular", "formality": "Casual", "isWaterproof": true }
 
+### US53 – How many times each of Alex Morgan's items has been worn (least worn first)
+GET {{baseUrl}}/api/users/1/usage/wear-counts
+Accept: application/json
+
 ###
