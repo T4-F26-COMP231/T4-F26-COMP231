@@ -1,5 +1,6 @@
 import sampleItems from './api/sampleItems';
 import { getStoredItems } from './api/items';
+import { areColoursCompatible, isOutfitColourCompatible } from './utils/colourCompatibility';
 
 // Tracking of shown item IDs per category to cycle through wardrobe items
 const shownIdsByCategory = {
@@ -21,13 +22,18 @@ const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null
     const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
     const wardrobe = Array.isArray(stored) && stored.length > 0 ? stored : [];
 
-    const pickNextForCategory = (catKey) => {
+    const pickNextForCategory = (catKey, selectedItems = []) => {
         const cat = catKey.toLowerCase();
         let items = wardrobe.filter((i) => (i.category || '').toLowerCase() === cat);
 
         if (items.length === 0) {
             items = sampleItems.filter((i) => (i.category || '').toLowerCase() === cat);
         }
+
+        // US22 - Filter items based on colour compatibility
+        items = items.filter((item) =>
+            selectedItems.every((selectedItem) => 
+                selectedItem === null || areColoursCompatible(selectedItem.colour, item.colour)));
 
         if (items.length === 0) {
             return null;
@@ -61,12 +67,35 @@ const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null
         return chosen;
     };
 
+    const top = pickNextForCategory('Top');
+    const bottom = pickNextForCategory('Bottom', [top]);
+    const footwear = pickNextForCategory('Footwear', [top, bottom]);
+    const accessory = pickNextForCategory('Accessory', [top, bottom, footwear]);
+
     const outfit = {
-        Top: pickNextForCategory('Top'),
-        Bottom: pickNextForCategory('Bottom'),
-        Footwear: pickNextForCategory('Footwear'),
-        Accessory: pickNextForCategory('Accessory'),
+        Top: top,
+        Bottom: bottom,
+        Footwear: footwear,
+        Accessory: accessory,
     };
+
+    // US22 - Temporary colour compatibility verification
+    console.log("Generated outfit colours:", {
+        Top: outfit.Top?.colour,
+        Bottom: outfit.Bottom?.colour,
+        Footwear: outfit.Footwear?.colour,
+        Accessory: outfit.Accessory?.colour
+    });
+
+    console.log(
+        "Colour compatible:",
+        isOutfitColourCompatible(outfit)
+    );
+
+    console.log(
+        "Complete outfit:",
+        Object.values(outfit).every(item => item != null)
+    );
 
     return outfit;
 };
