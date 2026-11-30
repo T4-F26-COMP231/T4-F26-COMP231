@@ -1,6 +1,6 @@
 import sampleItems from './api/sampleItems';
 import { getStoredItems } from './api/items';
-import { areColoursCompatible, isOutfitColourCompatible } from './utils/colourCompatibility';
+import { areColoursCompatible } from './utils/colourCompatibility';
 
 // Tracking of shown item IDs per category to cycle through wardrobe items
 const shownIdsByCategory = {
@@ -78,24 +78,6 @@ const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null
         Footwear: footwear,
         Accessory: accessory,
     };
-
-    // US22 - Temporary colour compatibility verification
-    console.log("Generated outfit colours:", {
-        Top: outfit.Top?.colour,
-        Bottom: outfit.Bottom?.colour,
-        Footwear: outfit.Footwear?.colour,
-        Accessory: outfit.Accessory?.colour
-    });
-
-    console.log(
-        "Colour compatible:",
-        isOutfitColourCompatible(outfit)
-    );
-
-    console.log(
-        "Complete outfit:",
-        Object.values(outfit).every(item => item != null)
-    );
 
     return outfit;
 };
