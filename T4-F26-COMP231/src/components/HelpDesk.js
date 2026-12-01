@@ -21,7 +21,7 @@ const AnswerCard = ({q}) => {
     );
 }
 
-const HelpDesk = () => {
+const HelpDesk = ({ onNavigate }) => {
 
     const [activeSection, setActiveSection] = useState([]);
     
@@ -33,14 +33,23 @@ const HelpDesk = () => {
                     <Text style={styles.username}>Alex Morgan</Text>
                 </View>
                 <View style={styles.faqMain}>
+                <Pressable
+                    onPress={() => onNavigate('support')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
+                    testID="back-to-support-button"
+                    style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+                >
+                    <Text style={styles.backText}>‹ Go back</Text>
+                </Pressable>
                 <Text style={styles.h1}>Frequently Asked Questions</Text>
-                {faq.categories.map((cat) => 
-                    <>
+                {faq.categories.map((cat, index) =>
+                    <React.Fragment key={index}>
                     <Text style={styles.category}>{cat.title}</Text>
-                    {cat.questions.map((q) => 
-                        <AnswerCard q={q} />
+                    {cat.questions.map((q, questionIndex) =>
+                        <AnswerCard key={`${index}-${questionIndex}`} q={q} />
                     )}
-                    </>
+                    </React.Fragment>
                 )}
                 </View>
             </ScrollView>
@@ -69,6 +78,19 @@ const styles = StyleSheet.create({
     },
     faqMain: {
 
+    },
+    backButton: {
+        alignSelf: 'flex-start',
+        minHeight: 44,
+        justifyContent: 'center',
+        marginBottom: 8,
+    },
+    backText: {
+        fontSize: 15,
+        color: '#333333',
+    },
+    pressed: {
+        opacity: 0.7,
     },
     h1: {
         fontSize: 30,

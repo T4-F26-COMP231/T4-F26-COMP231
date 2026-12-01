@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import {
   Alert,
   Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,7 +15,7 @@ import Logo from '../../assets/MyComboLogo.png';
 
 const MESSAGE_LIMIT = 500;
 
-export default function TicketSubmission({ onSubmit }) {
+export default function TicketSubmission({ onSubmit, onNavigate }) {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
 
@@ -46,6 +47,15 @@ export default function TicketSubmission({ onSubmit }) {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+        <Pressable
+          onPress={() => onNavigate('support')}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          testID="back-to-support-button"
+          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.backText}>‹ Go back</Text>
+        </Pressable>
         <Text style={styles.title}>Submit a support ticket</Text>
 
         <View style={styles.field}>
@@ -121,6 +131,19 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingBottom: 30,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  backText: {
+    fontSize: 15,
+    color: '#333333',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   title: {
     fontSize: 15,
