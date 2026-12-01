@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View, } from 'react-native';
 import Logo from '../../assets/MyComboLogo.png';
 import { fetchSavedOutfits } from '../api/outfits';
+import EditOutfit from './EditOutfit';
 
 // TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
 // User 1 is Alex Morgan in the API's sample data.
@@ -37,6 +38,7 @@ export function formatSavedDate(isoDate, now = new Date()) {
 
 export default function SavedOutfits({ user = CURRENT_USER }) {
   const [outfits, setOutfits] = useState([]);
+  const [selectedOutfit, setSelectedOutfit] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -73,7 +75,12 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
         <Text style={styles.username}>{user.displayName}</Text>
       </View>
 
-      {loading ? (
+      {selectedOutfit ? (
+        <EditOutfit
+          outfit={selectedOutfit}
+          onBack={() => setSelectedOutfit(null)}
+        />
+      ) : loading ? (
         <ActivityIndicator style={styles.centered} />
       ) : error ? (
         <View style={styles.centered}>
@@ -109,7 +116,11 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
             </View>
           }
           renderItem={({ item }) =>
-            item.spacer ? <View style={styles.spacer} /> : <OutfitCard outfit={item} />
+            item.spacer ? (
+              <View style={styles.spacer} />
+            ) : (
+              <OutfitCard outfit={item} onPress={() => setSelectedOutfit(item)} />
+            )
           }
         />
       )}
@@ -117,7 +128,7 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
   );
 }
 
-function OutfitCard({ outfit }) {
+function OutfitCard({ outfit, onPress }) {
   const itemCount = outfit.items.length;
   const label = [
     outfit.name,
@@ -129,8 +140,10 @@ function OutfitCard({ outfit }) {
     .join(', ');
 
   return (
-    <View
-      style={styles.card}
+    <Pressable
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      onPress={onPress}
+      accessibilityRole="button"
       testID={`outfit-card-${outfit.id}`}
       accessible
       accessibilityLabel={label}
@@ -155,7 +168,7 @@ function OutfitCard({ outfit }) {
       </View>
 
       <Text style={styles.meta}>{formatSavedDate(outfit.createdAt)}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -249,6 +262,9 @@ const styles = StyleSheet.create({
     padding: 10,
     marginBottom: 12,
     backgroundColor: '#FFFFFF',
+  },
+  cardPressed: {
+    opacity: 0.75,
   },
   spacer: {
     flexGrow: 1,

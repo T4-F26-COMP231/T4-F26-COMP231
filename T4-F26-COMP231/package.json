@@ -21,7 +21,8 @@
     "test:e2e": "playwright test --grep-invert \"Weather Card Acceptance Tests\"",
     "test:e2e:weather": "playwright test --config=e2e/config/playwright.weather.config.js",
     "test:e2e:all": "npm run test:e2e && npm run test:e2e:weather",
-    "test:colour": "playwright test --config=e2e/config/playwright.colour.config.js"
+    "test:colour": "playwright test --config=e2e/config/playwright.colour.config.js",
+    "lint": "expo lint"
   },
   "private": true,
   "devDependencies": {
