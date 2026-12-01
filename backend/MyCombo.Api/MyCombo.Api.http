@@ -105,3 +105,11 @@ GET {{baseUrl}}/api/users/1/usage/wear-counts
 Accept: application/json
 
 ###
+
+### US17 – Save edited tags: change Alex Morgan's Dark jeans (item 4) to Navy
+PUT {{baseUrl}}/api/users/1/wardrobe/4
+Content-Type: application/json
+
+{ "category": "Bottom", "colour": "Navy", "pattern": "Solid", "fit": "Slim", "formality": "Casual", "isWaterproof": false }
+
+###

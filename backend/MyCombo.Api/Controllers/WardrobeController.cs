@@ -213,6 +213,84 @@ public class WardrobeController : ControllerBase
         });
     }
 
+    /// <summary>
+    /// US17 TSK03 – Save the edited tags of an existing item. Updates the item in place (no new item),
+    /// so the wardrobe and the next generated outfit use the new tags. A new photo replaces the old
+    /// one, which is deleted from Blob Storage.
+    /// </summary>
+    [HttpPut("{id:int}")]
+    [HttpPut("/api/users/{userId:int}/wardrobe/{id:int}")]
+    public async Task<IActionResult> Update(
+        int id,
+        [FromBody] UpdateWardrobeItemDto request,
+        int? userId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
+
+        if (!Enum.IsDefined(request.Category!.Value))
+            return BadRequest(new { message = "Invalid category" });
+
+        if (!ItemColours.IsValid(request.Colour))
+            return BadRequest(new { message = "Invalid colour" });
+
+        if (request.Fit.HasValue &&
+            !Enum.IsDefined(request.Fit.Value))
+            return BadRequest(new { message = "Invalid fit" });
+
+        if (!Enum.IsDefined(request.Formality!.Value))
+            return BadRequest(new { message = "Invalid formality" });
+
+        var item = await _context.ClothingItems
+            .FirstOrDefaultAsync(i => i.Id == id && (!userId.HasValue || i.UserId == userId.Value), cancellationToken);
+
+        if (item == null)
+        {
+            return NotFound(new { message = "Item not found" });
+        }
+
+        var oldPhotoUrl = item.PhotoUrl;
+
+        item.Category = request.Category.Value;
+        item.Colour = request.Colour;
+        item.Pattern = request.Pattern;
+        item.Fit = request.Fit;
+        item.Formality = request.Formality;
+        item.IsWaterproof = request.IsWaterproof;
+        if (!string.IsNullOrWhiteSpace(request.Name))
+        {
+            item.Name = request.Name;
+        }
+        if (!string.IsNullOrWhiteSpace(request.PhotoUrl))
+        {
+            item.PhotoUrl = request.PhotoUrl;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        // The old photo is no longer used once a new one replaces it.
+        if (!string.IsNullOrWhiteSpace(oldPhotoUrl) && oldPhotoUrl != item.PhotoUrl)
+        {
+            await _blobStorageService.DeleteAsync(oldPhotoUrl, cancellationToken);
+        }
+
+        return Ok(new
+        {
+            message = "Item updated successfully",
+            item.Id,
+            item.UserId,
+            item.Name,
+            item.PhotoUrl,
+            item.Category,
+            item.Colour,
+            item.Pattern,
+            item.Fit,
+            item.Formality,
+            item.IsWaterproof
+        });
+    }
+
     /// <summary>US18 TSK02 – Delete clothing item and its photo.</summary>
     [HttpDelete("{id:int}")]
     [HttpDelete("/api/users/{userId:int}/wardrobe/{id:int}")]
