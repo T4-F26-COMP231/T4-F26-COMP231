@@ -13,13 +13,15 @@ import AccountScreen from './src/components/AccountScreen';
 import Dashboard from './src/components/Dashboard';
 import TicketSubmission from './src/components/TicketSubmission';
 import SavedOutfits from './src/components/SavedOutfits';
+import HelpDesk from './src/components/HelpDesk';
+
 
 const SCREENS = {
   home: Dashboard,
   wardrobe: ItemDetails,
   outfits: SavedOutfits,
   account: AccountScreen,
-  support: TicketSubmission,
+  support: HelpDesk,
   users: UserDirectory,
 };
 

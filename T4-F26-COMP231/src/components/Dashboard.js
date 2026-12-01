@@ -15,11 +15,6 @@ const RECOMMENDED_ITEMS = [
     { id: 7, name: 'Brown Leather Belt', category: 'Accessory' },
 ];
 
-/* To do:
-    match style more
-    connect user to backend 
-*/
-
 const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
     const [existingNames, setExistingNames] = useState([]);
