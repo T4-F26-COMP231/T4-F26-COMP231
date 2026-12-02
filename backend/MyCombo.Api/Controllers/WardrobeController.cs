@@ -306,6 +306,8 @@ public class WardrobeController : ControllerBase
             item.Formality,
             item.IsWaterproof
         });
+    }
+
     private string ToAbsolutePhotoUrl(string photoUrl)
     {
         if (photoUrl.StartsWith("/", StringComparison.Ordinal))
