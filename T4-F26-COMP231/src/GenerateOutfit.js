@@ -2,6 +2,7 @@ import sampleItems from './api/sampleItems';
 import { getStoredItems } from './api/items';
 import { COLOURS } from './constants/colours';
 import { areColoursCompatible } from './utils/colourCompatibility';
+import { withoutRestedItems } from './api/rest';
 
 // Tracking of shown item IDs per category to cycle through wardrobe items
 const shownIdsByCategory = {
@@ -31,7 +32,8 @@ const isCompatibleWithSelected = (item, selectedItems) =>
 const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null) => {
     // 1. Pull from the user's actual wardrobe (fall back to sampleItems only if wardrobe is empty)
     const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
-    const wardrobe = Array.isArray(stored) && stored.length > 0 ? stored : sampleItems;
+    // US62 - Items that are resting are left out of suggestions until their rest ends.
+    const wardrobe = withoutRestedItems(Array.isArray(stored) && stored.length > 0 ? stored : sampleItems);
 
     const itemsByCategory = (catKey) => {
         const cat = catKey.toLowerCase();
