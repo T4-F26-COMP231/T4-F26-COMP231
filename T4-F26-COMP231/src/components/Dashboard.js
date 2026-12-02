@@ -6,6 +6,7 @@ import WardrobeSummary from './WardrobeSummary';
 import WeatherCard from './WeatherCard';
 import SaveOutfitDialog from './SaveOutfitDialog';
 import generateOutfit from '../GenerateOutfit';
+import { fetchWardrobeItems } from '../api/items';
 import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
 
 const RECOMMENDED_ITEMS = [
@@ -19,12 +20,13 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
     const [existingNames, setExistingNames] = useState([]);
     const [toastMessage, setToastMessage] = useState(null);
+    const [wardrobeItems, setWardrobeItems] = useState(null);
     const [outfit, setOutfit] = useState(() => generateOutfit(1));
     const toastTimeoutRef = useRef(null);
     const toastOpacity = useRef(new Animated.Value(0)).current;
 
     const handleReplaceSuggestion = () => {
-        setOutfit((prev) => generateOutfit(1, null, null, prev));
+        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev));
     };
 
     const outfitItemsList = outfit
@@ -39,10 +41,23 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
         : RECOMMENDED_ITEMS;
 
     useEffect(() => {
-        setOutfit((prev) => prev || generateOutfit(1));
-        fetchSavedOutfits({ userId: 1 })
-            .then((outfits) => setExistingNames(outfits.map((o) => o.name)))
+        let active = true;
+        fetchWardrobeItems(1)
+            .then((res) => {
+                if (active && res?.success && Array.isArray(res.data)) {
+                    setWardrobeItems(res.data);
+                    if (process.env.EXPO_PUBLIC_API_URL) {
+                        setOutfit(generateOutfit(1, null, res.data));
+                    }
+                }
+            })
             .catch(() => {});
+        fetchSavedOutfits({ userId: 1 })
+            .then((outfits) => active && setExistingNames(outfits.map((o) => o.name)))
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
     }, []);
 
     useEffect(() => {

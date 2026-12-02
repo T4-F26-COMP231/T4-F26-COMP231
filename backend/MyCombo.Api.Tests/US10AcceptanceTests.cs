@@ -143,4 +143,27 @@ public class US10AcceptanceTests(IsolatedApiFactory factory) : IClassFixture<Iso
             Assert.Equal(ItemCategory.Top, item.Category);
         }
     }
+
+    [Fact]
+    public async Task UploadPhoto_ThenGetLocalPhoto_ServesUploadedImageBytes()
+    {
+        var imageBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        var payload = new UploadPhotoBase64Dto
+        {
+            Base64Data = $"data:image/png;base64,{Convert.ToBase64String(imageBytes)}",
+            FileName = "served-photo.png",
+            ContentType = "image/png"
+        };
+
+        var uploadRes = await _client.PostAsJsonAsync("/api/wardrobe/photo/base64", payload);
+        Assert.Equal(HttpStatusCode.OK, uploadRes.StatusCode);
+        var json = await uploadRes.Content.ReadFromJsonAsync<JsonElement>();
+        var photoUrl = json.GetProperty("photoUrl").GetString()!;
+        var relativePath = new Uri(photoUrl).PathAndQuery;
+
+        var getRes = await _client.GetAsync(relativePath);
+        Assert.Equal(HttpStatusCode.OK, getRes.StatusCode);
+        Assert.Equal("image/png", getRes.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(imageBytes, await getRes.Content.ReadAsByteArrayAsync());
+    }
 }

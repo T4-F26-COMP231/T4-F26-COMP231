@@ -23,16 +23,26 @@ public static class DevSeedData
             new User { DisplayName = "Chris Wong", Email = "chris@example.com", Role = UserRole.User });
 
         // A small wardrobe and two saved outfits for Alex (US31 Saved Outfits grid).
-        ClothingItem Item(string name, ItemCategory category, ItemStyle style) =>
-            new() { User = alex, Name = name, Category = category, Style = style };
+        ClothingItem Item(string name, ItemCategory category, ItemStyle style, string colour, ItemFormality formality) =>
+            new()
+            {
+                User = alex,
+                Name = name,
+                Category = category,
+                Style = style,
+                Colour = colour,
+                Pattern = "Solid",
+                Fit = ItemFit.Regular,
+                Formality = formality,
+            };
 
-        var oxford = Item("White oxford shirt", ItemCategory.Top, ItemStyle.SmartCasual);
-        var tee = Item("Grey crew-neck tee", ItemCategory.Top, ItemStyle.Minimal);
-        var chinos = Item("Navy chinos", ItemCategory.Bottom, ItemStyle.SmartCasual);
-        var jeans = Item("Dark jeans", ItemCategory.Bottom, ItemStyle.Minimal);
-        var loafers = Item("Brown loafers", ItemCategory.Footwear, ItemStyle.SmartCasual);
-        var sneakers = Item("White sneakers", ItemCategory.Footwear, ItemStyle.Minimal);
-        var belt = Item("Brown leather belt", ItemCategory.Accessory, ItemStyle.Classic);
+        var oxford = Item("White oxford shirt", ItemCategory.Top, ItemStyle.SmartCasual, "White", ItemFormality.BusinessCasual);
+        var tee = Item("Grey crew-neck tee", ItemCategory.Top, ItemStyle.Minimal, "Grey", ItemFormality.Casual);
+        var chinos = Item("Navy chinos", ItemCategory.Bottom, ItemStyle.SmartCasual, "Navy", ItemFormality.BusinessCasual);
+        var jeans = Item("Dark jeans", ItemCategory.Bottom, ItemStyle.Minimal, "Black", ItemFormality.Casual);
+        var loafers = Item("Brown loafers", ItemCategory.Footwear, ItemStyle.SmartCasual, "Brown", ItemFormality.BusinessCasual);
+        var sneakers = Item("White sneakers", ItemCategory.Footwear, ItemStyle.Minimal, "White", ItemFormality.Casual);
+        var belt = Item("Brown leather belt", ItemCategory.Accessory, ItemStyle.Classic, "Brown", ItemFormality.Casual);
         db.ClothingItems.AddRange(oxford, tee, chinos, jeans, loafers, sneakers, belt);
 
         Outfit SavedOutfit(string name, string? tag, int daysAgo, params ClothingItem[] items) => new()

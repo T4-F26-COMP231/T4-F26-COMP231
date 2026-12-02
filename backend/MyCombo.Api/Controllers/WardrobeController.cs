@@ -103,8 +103,23 @@ public class WardrobeController : ControllerBase
         return Ok(new
         {
             message = "Photo uploaded successfully",
-            photoUrl
+            photoUrl = ToAbsolutePhotoUrl(photoUrl)
         });
+    }
+
+    /// <summary>
+    /// Serves locally stored item photos when Azure Blob Storage is not configured.
+    /// </summary>
+    [HttpGet("photo/clothing-items/{blobName}")]
+    public async Task<IActionResult> GetLocalPhoto(string blobName, CancellationToken cancellationToken = default)
+    {
+        var stored = await _blobStorageService.GetLocalAsync(blobName, cancellationToken);
+        if (stored is null)
+        {
+            return NotFound();
+        }
+
+        return File(stored.Value.Content, stored.Value.ContentType);
     }
 
     /// <summary>
@@ -148,7 +163,7 @@ public class WardrobeController : ControllerBase
         return Ok(new
         {
             message = "Photo uploaded successfully",
-            photoUrl
+            photoUrl = ToAbsolutePhotoUrl(photoUrl)
         });
     }
 
@@ -176,15 +191,16 @@ public class WardrobeController : ControllerBase
         if (!request.UserId.HasValue)
             return BadRequest(new { message = "UserId is required" });
 
+        var userId = request.UserId.Value;
         var userExists = await _context.Users
-            .AnyAsync(u => u.Id == request.UserId.Value);
+            .AnyAsync(u => u.Id == userId);
 
         if (!userExists)
             return BadRequest(new { message = "User not found" });
 
         var item = new ClothingItem
         {
-            UserId = request.UserId.Value,
+            UserId = userId,
             Name = request.Name,
             PhotoUrl = request.PhotoUrl,
             Category = request.Category.Value,
@@ -203,6 +219,7 @@ public class WardrobeController : ControllerBase
             message = "Item saved successfully",
             item.Id,
             item.UserId,
+            item.Name,
             item.PhotoUrl,
             item.Category,
             item.Colour,
@@ -211,6 +228,16 @@ public class WardrobeController : ControllerBase
             item.Formality,
             item.IsWaterproof
         });
+    }
+
+    private string ToAbsolutePhotoUrl(string photoUrl)
+    {
+        if (photoUrl.StartsWith("/", StringComparison.Ordinal))
+        {
+            return $"{Request.Scheme}://{Request.Host}{photoUrl}";
+        }
+
+        return photoUrl;
     }
 
     /// <summary>US18 TSK02 – Delete clothing item and its photo.</summary>
