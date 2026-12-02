@@ -1,5 +1,6 @@
 // US31 – View saved outfits (TSK01): the Saved Outfits grid.
 // Shows every saved outfit as a card with its items, name, tag and saved date.
+// US58 – Delete a saved outfit (TSK01): Edit button on each saved outfit card opens EditOutfit.
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View, } from 'react-native';
@@ -140,35 +141,49 @@ function OutfitCard({ outfit, onPress }) {
     .join(', ');
 
   return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-      onPress={onPress}
-      accessibilityRole="button"
+    <View
+      style={styles.card}
       testID={`outfit-card-${outfit.id}`}
-      accessible
-      accessibilityLabel={label}
     >
-      <View style={styles.tiles}>
-        {outfit.items.map((item) => (
-          <ItemTile key={item.id} item={item} />
-        ))}
-      </View>
+      <Pressable
+        style={({ pressed }) => [pressed && styles.cardPressed]}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessible
+        accessibilityLabel={label}
+      >
+        <View style={styles.tiles}>
+          {outfit.items.map((item) => (
+            <ItemTile key={item.id} item={item} />
+          ))}
+        </View>
 
-      <Text style={styles.outfitName} numberOfLines={1}>{outfit.name}</Text>
+        <Text style={styles.outfitName} numberOfLines={1}>{outfit.name}</Text>
 
-      <View style={styles.metaRow}>
-        {outfit.tag ? (
-          <View style={styles.tag}>
-            <Text style={styles.tagText} numberOfLines={1}>{outfit.tag}</Text>
-          </View>
-        ) : null}
-        <Text style={styles.meta}>
-          {itemCount} {itemCount === 1 ? 'item' : 'items'}
-        </Text>
-      </View>
+        <View style={styles.metaRow}>
+          {outfit.tag ? (
+            <View style={styles.tag}>
+              <Text style={styles.tagText} numberOfLines={1}>{outfit.tag}</Text>
+            </View>
+          ) : null}
+          <Text style={styles.meta}>
+            {itemCount} {itemCount === 1 ? 'item' : 'items'}
+          </Text>
+        </View>
 
-      <Text style={styles.meta}>{formatSavedDate(outfit.createdAt)}</Text>
-    </Pressable>
+        <Text style={styles.meta}>{formatSavedDate(outfit.createdAt)}</Text>
+      </Pressable>
+
+      <Pressable
+        style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Edit ${outfit.name}`}
+        testID={`edit-outfit-button-${outfit.id}`}
+      >
+        <Text style={styles.editButtonText}>Edit</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -262,9 +277,24 @@ const styles = StyleSheet.create({
     padding: 10,
     marginBottom: 12,
     backgroundColor: '#FFFFFF',
+    justifyContent: 'space-between',
   },
   cardPressed: {
     opacity: 0.75,
+  },
+  editButton: {
+    minHeight: 44,
+    marginTop: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#222222',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  editButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#222222',
   },
   spacer: {
     flexGrow: 1,
