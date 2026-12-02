@@ -148,13 +148,34 @@ export async function saveOutfit({ userId, name, tag = null, itemIds = [], items
   return response.json();
 }
 
-export async function deleteOutfit(outfitId) {
+/**
+ * Deletes a saved outfit (US58). Its items stay in the wardrobe.
+ * Calls DELETE /api/users/{userId}/outfits/{outfitId}.
+ */
+export async function deleteOutfit(outfitId, { userId, token } = {}) {
   if (!API_URL) {
     const currentOutfits = getStoredOutfits();
     const updated = currentOutfits.filter((o) => String(o.id) !== String(outfitId));
     setStoredOutfits(updated);
     return { success: true };
   }
+
+  let response;
+  try {
+    response = await fetch(`${API_URL}/api/users/${userId}/outfits/${encodeURIComponent(outfitId)}`, {
+      method: 'DELETE',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  } catch {
+    throw new Error('Could not reach MyCombo. Check your connection and try again.');
+  }
+
+  // 404: the outfit is already gone, so the list is up to date once it is removed.
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`Could not delete outfit (HTTP ${response.status})`);
+  }
+
+  return { success: true };
 }
 
 function daysAgo(days) {

@@ -1,7 +1,27 @@
-import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+// US58 – Delete a saved outfit. TSK02: the Delete button. TSK03: deleting the outfit from the
+// Outfits screen, after a confirmation popup. The outfit's items stay in the wardrobe.
+import React, { useState } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-export default function EditOutfit({ outfit, onBack }) {
+export default function EditOutfit({ outfit, onBack, onDelete }) {
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState(null);
+
+  const handleConfirmDelete = async () => {
+    setDeleting(true);
+    setError(null);
+    try {
+      await onDelete?.(outfit);
+      setShowDeleteConfirm(false);
+    } catch (err) {
+      setShowDeleteConfirm(false);
+      setError(err.message || 'Could not delete outfit.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Pressable
@@ -45,15 +65,67 @@ export default function EditOutfit({ outfit, onBack }) {
         </View>
       ))}
 
-      {/* This button should delete this outfit from the "Outfits" screen. */}
+      {error ? (
+        <Text style={styles.error} testID="delete-outfit-error">{error}</Text>
+      ) : null}
+
       <Pressable
+        onPress={() => setShowDeleteConfirm(true)}
         accessibilityRole="button"
         accessibilityLabel={`Delete ${outfit.name}`}
         testID="delete-outfit-button"
-        style={styles.deleteButton}
+        style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
       >
         <Text style={styles.deleteText}>Delete</Text>
       </Pressable>
+
+      <Modal
+        visible={showDeleteConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDeleteConfirm(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => !deleting && setShowDeleteConfirm(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss confirmation"
+          />
+          <View style={styles.modalContent} testID="delete-outfit-confirm-dialog">
+            <Text style={styles.modalTitle}>Delete outfit?</Text>
+            <Text style={styles.modalText}>
+              {`"${outfit.name}" will be removed from your saved outfits. Its items stay in your wardrobe.`}
+            </Text>
+            <View style={styles.modalButtons}>
+              <Pressable
+                onPress={() => setShowDeleteConfirm(false)}
+                disabled={deleting}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel delete"
+                testID="cancel-delete-outfit-button"
+                style={({ pressed }) => [styles.modalCancel, pressed && styles.pressed]}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleConfirmDelete}
+                disabled={deleting}
+                accessibilityRole="button"
+                accessibilityLabel="Confirm delete outfit"
+                testID="confirm-delete-outfit-button"
+                style={({ pressed }) => [styles.modalDelete, pressed && styles.pressed]}
+              >
+                {deleting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalDeleteText}>Delete</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -144,5 +216,67 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  error: {
+    marginTop: 20,
+    fontSize: 14,
+    color: '#B42318',
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 360,
+    padding: 20,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#222222',
+    marginBottom: 10,
+  },
+  modalText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#555555',
+    marginBottom: 20,
+  },
+  modalButtons: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  modalCancel: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#CCCCCC',
+    borderRadius: 6,
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  modalDelete: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 6,
+    backgroundColor: '#B42318',
+  },
+  modalDeleteText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
 });
