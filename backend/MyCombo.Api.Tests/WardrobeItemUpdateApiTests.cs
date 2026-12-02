@@ -192,6 +192,9 @@ public class WardrobeItemUpdateApiTests : IClassFixture<IsolatedApiFactory>
         public Task<string> UploadAsync(Stream content, string fileName, string contentType, CancellationToken cancellationToken = default) =>
             Task.FromResult($"https://example.blob/{fileName}");
 
+        public Task<(byte[] Content, string ContentType)?> GetLocalAsync(string blobName, CancellationToken cancellationToken = default) =>
+            Task.FromResult<(byte[] Content, string ContentType)?>(null);
+
         public Task<bool> DeleteAsync(string? photoUrl, CancellationToken cancellationToken = default)
         {
             if (photoUrl is not null)
