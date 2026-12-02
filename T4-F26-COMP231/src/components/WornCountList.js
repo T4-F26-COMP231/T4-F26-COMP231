@@ -2,14 +2,20 @@
 // that I know which pieces I rely on.
 // TSK02: the worn-count list, opened with the Usage button on the Wardrobe tab.
 // Items are listed from least to most worn (the API sorts them).
+// US61 – TSK01: Filter button and menu for most-worn items.
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fetchWearCounts } from '../api/usage';
 
 // TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
 // User 1 is Alex Morgan in the API's sample data.
 const CURRENT_USER_ID = 1;
+
+const FILTER_OPTIONS = [
+  { key: 'all', label: 'All items' },
+  { key: 'most-worn', label: 'Most-worn (Top 10)' },
+];
 
 /** "3 times", "1 time", "Never worn". */
 export function formatWearCount(count) {
@@ -41,6 +47,8 @@ export default function WornCountList({ userId = CURRENT_USER_ID, onBack }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [filter, setFilter] = useState('all');
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -102,9 +110,32 @@ export default function WornCountList({ userId = CURRENT_USER_ID, onBack }) {
           refreshing={refreshing}
           onRefresh={handleRefresh}
           ListHeaderComponent={
-            <View style={styles.titleBox}>
-              <Text style={styles.title} accessibilityRole="header">Wardrobe usage</Text>
-              <Text style={styles.subtitle}>Times each item has been worn, least worn first</Text>
+            <View style={styles.titleRow}>
+              <View style={styles.titleBox}>
+                <Text style={styles.title} accessibilityRole="header">Wardrobe usage</Text>
+                <Text style={styles.subtitle}>Times each item has been worn, least worn first</Text>
+              </View>
+
+              <Pressable
+                onPress={() => setShowFilterMenu(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter: ${FILTER_OPTIONS.find((o) => o.key === filter)?.label ?? 'All items'}`}
+                testID="usage-filter-button"
+                style={({ pressed }) => [
+                  styles.filterButton,
+                  filter !== 'all' && styles.filterButtonActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterButtonText,
+                    filter !== 'all' && styles.filterButtonTextActive,
+                  ]}
+                >
+                  {filter === 'most-worn' ? 'Most-worn ▾' : 'Filter ▾'}
+                </Text>
+              </Pressable>
             </View>
           }
           ListEmptyComponent={
@@ -118,6 +149,46 @@ export default function WornCountList({ userId = CURRENT_USER_ID, onBack }) {
           renderItem={({ item }) => <WornCountRow row={item} />}
         />
       )}
+
+      <Modal
+        visible={showFilterMenu}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowFilterMenu(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowFilterMenu(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close filter menu"
+          />
+
+          <View style={styles.modalContent} testID="usage-filter-menu">
+            <Text style={styles.modalTitle}>Filter usage</Text>
+
+            {FILTER_OPTIONS.map((option) => {
+              const selected = filter === option.key;
+              return (
+                <Pressable
+                  key={option.key}
+                  style={({ pressed }) => [styles.option, pressed && styles.pressed]}
+                  onPress={() => {
+                    setFilter(option.key);
+                    setShowFilterMenu(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  testID={`filter-option-${option.key}`}
+                >
+                  <Text style={styles.optionText}>{option.label}</Text>
+                  {selected ? <Text style={styles.checkmark}>✓</Text> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -209,9 +280,39 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
     flexGrow: 1,
   },
-  titleBox: {
+  titleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
     paddingTop: 6,
     paddingBottom: 12,
+  },
+  titleBox: {
+    flex: 1,
+    minWidth: 180,
+  },
+  filterButton: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#222222',
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filterButtonActive: {
+    backgroundColor: '#222222',
+  },
+  filterButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#222222',
+  },
+  filterButtonTextActive: {
+    color: '#FFFFFF',
   },
   title: {
     fontSize: 20,
@@ -307,5 +408,40 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 13,
     color: '#555555',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    paddingHorizontal: 30,
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 20,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    marginBottom: 12,
+    color: '#222222',
+  },
+  option: {
+    minHeight: 44,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  optionText: {
+    fontSize: 15,
+    color: '#333333',
+  },
+  checkmark: {
+    fontSize: 17,
+    color: '#222222',
+    fontWeight: '700',
   },
 });
