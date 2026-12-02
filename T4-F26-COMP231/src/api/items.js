@@ -123,6 +123,9 @@ export const saveItem = async (item) => {
     };
   }
 
+  // US17 – an item that already has an id is being edited: update it instead of adding a new one.
+  const isEdit = item.id !== undefined && item.id !== null;
+
   // Frontend validation only
   const savedItem = {
     id: item.id || Date.now(),
@@ -153,16 +156,18 @@ export const saveItem = async (item) => {
 
     return {
       success: true,
-      message: 'Item saved successfully.',
+      message: isEdit ? 'Item updated successfully.' : 'Item saved successfully.',
       data: savedItem,
     };
   }
 
   try {
+    const baseUrl = `${API_URL.replace(/\/+$/, '')}/api/wardrobe`;
     const response = await fetch(
-      `${API_URL.replace(/\/+$/, '')}/api/wardrobe`,
+      // US17 – PUT /api/wardrobe/{id} saves the edited tags on the same item.
+      isEdit ? `${baseUrl}/${encodeURIComponent(savedItem.id)}` : baseUrl,
       {
-        method: 'POST',
+        method: isEdit ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -170,21 +175,21 @@ export const saveItem = async (item) => {
       }
     );
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       return {
         success: false,
         message:
-          data.message 
+          data.message
           || data.title ||
-          'Failed to save item.',
+          (response.status === 404 ? 'This item no longer exists.' : 'Failed to save item.'),
       };
     }
 
     return {
       success: true,
-      message: 'Item saved successfully.',
+      message: isEdit ? 'Item updated successfully.' : 'Item saved successfully.',
       data,
     };
   } catch (error) {
