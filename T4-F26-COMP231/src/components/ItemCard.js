@@ -17,8 +17,8 @@ const ItemCard = ({ item, onPress }) => {
         ? [category, colour, pattern, fit, formality, waterproof].filter(Boolean).join(' - ')
         : 'top - white - solid';
 
-    const cardContent = (
-        <View style={styles.itemCard}>
+    const itemBody = (
+        <>
             <Image
                 source={item?.photoUrl ? { uri: item.photoUrl } : ItemPlaceholder}
                 style={styles.image}
@@ -27,25 +27,41 @@ const ItemCard = ({ item, onPress }) => {
                 <Text style={styles.nameText}>{name}</Text>
                 <Text style={styles.subtitleText}>{subtitle}</Text>
             </View>
-            {onPress && <Text style={styles.chevron}>›</Text>}
-        </View>
+        </>
     );
 
     if (onPress) {
         return (
-            <TouchableOpacity
-                onPress={onPress}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={`View ${name}`}
-                testID={item?.id ? `wardrobe-item-${item.id}` : 'wardrobe-item'}
-            >
-                {cardContent}
-            </TouchableOpacity>
+            <View style={styles.itemCard}>
+                <TouchableOpacity
+                    style={styles.cardMain}
+                    onPress={onPress}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${name}`}
+                    testID={item?.id ? `wardrobe-item-${item.id}` : 'wardrobe-item'}
+                >
+                    {itemBody}
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={styles.editButton}
+                    onPress={onPress}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${name}`}
+                    testID={item?.id ? `edit-item-button-${item.id}` : 'edit-item-button'}
+                >
+                    <Text style={styles.editButtonText}>Edit</Text>
+                </TouchableOpacity>
+            </View>
         );
     }
 
-    return cardContent;
+    return (
+        <View style={styles.itemCard}>
+            {itemBody}
+        </View>
+    );
 };
 
 const styles = StyleSheet.create({
@@ -69,6 +85,27 @@ const styles = StyleSheet.create({
         flexDirection: 'column',
         paddingHorizontal: 12,
     },
+    cardMain: {
+        flex: 1,
+        minWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    editButton: {
+        minHeight: 44,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: '#222222',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginLeft: 8,
+    },
+    editButtonText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#222222',
+    },
     nameText: {
         fontWeight: 'bold',
         fontSize: 15,
@@ -78,12 +115,6 @@ const styles = StyleSheet.create({
     subtitleText: {
         fontSize: 13,
         color: '#666666',
-    },
-    chevron: {
-        fontSize: 22,
-        color: '#999999',
-        fontWeight: '300',
-        paddingHorizontal: 8,
     },
 });
 
