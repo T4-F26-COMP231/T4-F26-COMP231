@@ -6,5 +6,6 @@ namespace MyCombo.Api.Services;
 public interface IBlobStorageService
 {
     Task<string> UploadAsync(Stream content, string fileName, string contentType, CancellationToken cancellationToken = default);
+    Task<(byte[] Content, string ContentType)?> GetLocalAsync(string blobName, CancellationToken cancellationToken = default);
     Task<bool> DeleteAsync(string? photoUrl, CancellationToken cancellationToken = default);
 }

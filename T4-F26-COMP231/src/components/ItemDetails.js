@@ -6,8 +6,10 @@
 //US16 - Tag Item Formality (TSK01, TSK02)
 //US18 - Remove a clothing item (TSK01, TSK02)
 //US36 - Waterproof flag (TSK01)
+//US53 - Worn-count list, opened with the Usage button (TSK02)
 import { saveItem, uploadPhoto, deleteItem, fetchWardrobeItems, getStoredItems } from '../api/items';
 import ItemCard from './ItemCard';
+import WornCountList from './WornCountList';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -525,7 +527,9 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
         <Text style={styles.username}>Alex Morgan</Text>
       </View>
 
-      {viewMode === 'list' ? (
+      {viewMode === 'usage' ? (
+        <WornCountList onBack={() => setViewMode('list')} />
+      ) : viewMode === 'list' ? (
         <>
           <View style={styles.listHeaderRow}>
             <View>
@@ -535,16 +539,29 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
               </Text>
             </View>
 
-            <TouchableOpacity
-              style={styles.addItemButton}
-              activeOpacity={0.7}
-              onPress={handleOpenAddItem}
-              accessibilityRole="button"
-              accessibilityLabel="Add item"
-              testID="add-item-button"
-            >
-              <Text style={styles.addItemButtonText}>+ Add item</Text>
-            </TouchableOpacity>
+            <View style={styles.listHeaderButtons}>
+              <TouchableOpacity
+                style={styles.usageButton}
+                activeOpacity={0.7}
+                onPress={() => setViewMode('usage')}
+                accessibilityRole="button"
+                accessibilityLabel="Usage: how many times each item has been worn"
+                testID="usage-button"
+              >
+                <Text style={styles.usageButtonText}>Usage</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.addItemButton}
+                activeOpacity={0.7}
+                onPress={handleOpenAddItem}
+                accessibilityRole="button"
+                accessibilityLabel="Add item"
+                testID="add-item-button"
+              >
+                <Text style={styles.addItemButtonText}>+ Add item</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Category breakdown summary bar matching home dashboard */}
@@ -1626,8 +1643,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+  // Wraps the buttons under the title on narrow phones (320 px) instead of squeezing them.
   listHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 10,
+    columnGap: 12,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -1655,6 +1676,25 @@ const styles = StyleSheet.create({
   },
   addItemButtonText: {
     color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  listHeaderButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  usageButton: {
+    borderWidth: 1,
+    borderColor: '#222222',
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  usageButtonText: {
+    color: '#222222',
     fontSize: 13,
     fontWeight: '600',
   },

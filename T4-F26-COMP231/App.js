@@ -14,6 +14,7 @@ import Dashboard from './src/components/Dashboard';
 import TicketSubmission from './src/components/TicketSubmission';
 import SavedOutfits from './src/components/SavedOutfits';
 import HelpDesk from './src/components/HelpDesk';
+import Support from './src/components/Support';
 
 
 const SCREENS = {
@@ -21,7 +22,9 @@ const SCREENS = {
   wardrobe: ItemDetails,
   outfits: SavedOutfits,
   account: AccountScreen,
-  support: HelpDesk,
+  support: Support,
+  helpdesk: HelpDesk,
+  ticketSubmission: TicketSubmission,
   users: UserDirectory,
 };
 

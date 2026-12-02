@@ -1,5 +1,6 @@
 import sampleItems from './api/sampleItems';
 import { getStoredItems } from './api/items';
+import { COLOURS } from './constants/colours';
 import { areColoursCompatible } from './utils/colourCompatibility';
 
 // Tracking of shown item IDs per category to cycle through wardrobe items
@@ -17,60 +18,85 @@ export const resetOutfitCycle = () => {
     shownIdsByCategory.accessory.clear();
 };
 
-const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null) => {
-    // 1. Pull from the user's actual wardrobe
-    const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
-    const wardrobe = Array.isArray(stored) && stored.length > 0 ? stored : [];
-
-    const pickNextForCategory = (catKey, selectedItems = []) => {
-        const cat = catKey.toLowerCase();
-        let items = wardrobe.filter((i) => (i.category || '').toLowerCase() === cat);
-
-        if (items.length === 0) {
-            items = sampleItems.filter((i) => (i.category || '').toLowerCase() === cat);
+const isCompatibleWithSelected = (item, selectedItems) =>
+    selectedItems.every((selectedItem) => {
+        if (!selectedItem) return true;
+        // Do not exclude items whose colour is unset/not in the fixed list
+        if (!COLOURS.includes(selectedItem.colour) || !COLOURS.includes(item.colour)) {
+            return true;
         }
+        return areColoursCompatible(selectedItem.colour, item.colour);
+    });
 
-        // US22 - Filter items based on colour compatibility
-        items = items.filter((item) =>
-            selectedItems.every((selectedItem) => 
-                selectedItem === null || areColoursCompatible(selectedItem.colour, item.colour)));
+const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null) => {
+    // 1. Pull from the user's actual wardrobe (fall back to sampleItems only if wardrobe is empty)
+    const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
+    const wardrobe = Array.isArray(stored) && stored.length > 0 ? stored : sampleItems;
 
-        if (items.length === 0) {
+    const itemsByCategory = (catKey) => {
+        const cat = catKey.toLowerCase();
+        return wardrobe.filter((i) => (i.category || '').toLowerCase() === cat);
+    };
+
+    const pickFromCandidates = (catKey, candidates) => {
+        if (candidates.length === 0) {
             return null;
         }
-
-        if (items.length === 1) {
-            return items[0];
+        if (candidates.length === 1) {
+            return candidates[0];
         }
 
+        const cat = catKey.toLowerCase();
         if (!shownIdsByCategory[cat]) {
             shownIdsByCategory[cat] = new Set();
         }
         const shown = shownIdsByCategory[cat];
 
         // Items in this category that haven't been shown yet in this cycle
-        let unshown = items.filter((i) => !shown.has(i.id));
+        let unshown = candidates.filter((i) => !shown.has(i.id));
 
         // If all items have been shown, reset the cycle and exclude the currently displayed item
         if (unshown.length === 0) {
             shown.clear();
             const currentId = currentOutfit ? currentOutfit[catKey]?.id : null;
-            unshown = items.filter((i) => i.id !== currentId);
+            unshown = candidates.filter((i) => i.id !== currentId);
             if (unshown.length === 0) {
-                unshown = items;
+                unshown = candidates;
             }
         }
 
-        // Pick the next unshown item and mark it as shown
         const chosen = unshown[0];
         shown.add(chosen.id);
         return chosen;
     };
 
-    const top = pickNextForCategory('Top');
-    const bottom = pickNextForCategory('Bottom', [top]);
-    const footwear = pickNextForCategory('Footwear', [top, bottom]);
-    const accessory = pickNextForCategory('Accessory', [top, bottom, footwear]);
+    const pickNextForCategory = (catKey, categoryItems, selectedItems = []) => {
+        if (categoryItems.length === 0) {
+            return null;
+        }
+
+        // US22 - Prefer colour-compatible items; fall back to available items instead of dropping the category
+        const compatible = categoryItems.filter((item) => isCompatibleWithSelected(item, selectedItems));
+        const candidates = compatible.length > 0 ? compatible : categoryItems;
+        return pickFromCandidates(catKey, candidates);
+    };
+
+    const tops = itemsByCategory('Top');
+    const bottoms = itemsByCategory('Bottom');
+    const footwears = itemsByCategory('Footwear');
+    const accessories = itemsByCategory('Accessory');
+
+    // Prefer tops that leave compatible options in the other non-empty categories
+    const viableTops = tops.filter((t) => {
+        const hasBottom = bottoms.length === 0 || bottoms.some((b) => isCompatibleWithSelected(b, [t]));
+        const hasFootwear = footwears.length === 0 || footwears.some((f) => isCompatibleWithSelected(f, [t]));
+        return hasBottom && hasFootwear;
+    });
+
+    const top = pickNextForCategory('Top', viableTops.length > 0 ? viableTops : tops);
+    const bottom = pickNextForCategory('Bottom', bottoms, [top]);
+    const footwear = pickNextForCategory('Footwear', footwears, [top, bottom]);
+    const accessory = pickNextForCategory('Accessory', accessories, [top, bottom, footwear]);
 
     const outfit = {
         Top: top,

@@ -51,8 +51,8 @@ export function setStoredItems(items) {
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn('Could not persist wardrobe items to localStorage:', err);
     }
   }
 }
@@ -234,6 +234,10 @@ export const uploadPhoto = async (photoUri) => {
       }
     }
 
+    if (typeof resolvedPhotoUrl === 'string' && resolvedPhotoUrl.startsWith('data:image/') && resolvedPhotoUrl.length > 350000) {
+      resolvedPhotoUrl = await compressDataUri(resolvedPhotoUrl);
+    }
+
     return {
       success: true,
       message: 'Photo uploaded successfully!',
@@ -410,3 +414,27 @@ export const fetchWardrobeItems = async (userId) => {
     };
   }
 };
+
+function compressDataUri(dataUri, maxDim = 600, quality = 0.7) {
+  if (typeof document === 'undefined' || typeof window === 'undefined' || !window.Image) {
+    return Promise.resolve(dataUri);
+  }
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      } catch {
+        resolve(dataUri);
+      }
+    };
+    img.onerror = () => resolve(dataUri);
+    img.src = dataUri;
+  });
+}
