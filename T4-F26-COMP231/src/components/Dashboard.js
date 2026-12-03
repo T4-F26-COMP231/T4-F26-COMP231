@@ -16,6 +16,8 @@ const RECOMMENDED_ITEMS = [
     { id: 7, name: 'Brown Leather Belt', category: 'Accessory' },
 ];
 
+
+
 const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
     const [existingNames, setExistingNames] = useState([]);
@@ -110,6 +112,15 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
         onSaveOutfit?.(outfitData);
     };
 
+    //logic to replace just one item.
+    const replaceItem = (cat) => {
+        let newOutfit = generateOutfit(1, null, wardrobeItems);
+        setOutfit((prevOutfit) => ({
+            ...prevOutfit,
+            [cat]: newOutfit[cat]
+        })); 
+    };
+
     return (
         <View style={styles.container}>
             <ScrollView>
@@ -125,10 +136,10 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 <WeatherCard />
 
                 <View style={styles.reccomended}>
-                    {outfit?.Top && <ItemCard item={outfit.Top} />}
-                    {outfit?.Bottom && <ItemCard item={outfit.Bottom} />}
-                    {outfit?.Footwear && <ItemCard item={outfit.Footwear} />}
-                    {outfit?.Accessory && <ItemCard item={outfit.Accessory} />}
+                    {outfit?.Top && <ItemCard item={outfit.Top} replace={() => replaceItem('Top')} />}
+                    {outfit?.Bottom && <ItemCard item={outfit.Bottom} replace={() =>replaceItem('Bottom')} />}
+                    {outfit?.Footwear && <ItemCard item={outfit.Footwear} replace={() => replaceItem('Footwear')} />}
+                    {outfit?.Accessory && <ItemCard item={outfit.Accessory} replace={() => replaceItem('Accessory')} />}
                 </View>
                 <View style={styles.buttonsContainer}>
                     <Pressable
@@ -179,6 +190,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     );
 };
 
+
 const styles = StyleSheet.create({
     container: {
         flex: 1,
@@ -211,6 +223,12 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'column',
         alignItems: 'center'
+    },
+    itemCardContainer: {
+        width: '100%',
+        alignItems:'center',
+        justifyContent: 'space-between',
+        flexDirection: 'row',
     },
     button: {
         flexDirection: 'row',

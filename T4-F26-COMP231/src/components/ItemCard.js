@@ -4,8 +4,17 @@ import ItemPlaceholder from '../../assets/itemPlaceholder.png';
 import { formalityLabel } from '../constants/formalities';
 import VisibleIcon from '../../assets/visible.png';
 import HiddenIcon from '../../assets/hide.png';
+import SwapIcon from '../../assets/swap.png';
 
-const ItemCard = ({ item, onPress }) => {
+const SwapButton = () => {
+    return (
+        <Pressable style={styles.swapButton}>
+            <Image source={SwapIcon} />
+        </Pressable>
+    );
+}
+
+const ItemCard = ({ item, onPress, replace }) => {
     const name = item?.title || item?.name || 'White Oxford Shirt';
     const category = (item?.category || 'top').toLowerCase();
     const colour = (item?.colour || item?.color || '').toLowerCase();
@@ -20,6 +29,7 @@ const ItemCard = ({ item, onPress }) => {
         : 'top - white - solid';
 
     const [isHidden, setIsHidden] = useState(false);
+    const [isSwappable, setIsSwappable] = useState(!onPress); // why is onPress being used as a boolean!!?? please enlighten me
 
     const itemBody = (
         <>
@@ -34,6 +44,9 @@ const ItemCard = ({ item, onPress }) => {
                 <TouchableOpacity style={styles.hideButton} onPress={() => setIsHidden(!isHidden)}>
                     {isHidden && <Image source={VisibleIcon} /> }
                     {!isHidden && <Image source={HiddenIcon} />}
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.swapButton} onPress={replace}>
+                    {isSwappable && <Image source={SwapIcon} />}
                 </TouchableOpacity>
         </>
     );
@@ -116,8 +129,19 @@ const styles = StyleSheet.create({
         marginLeft: 8,
     },
     hideButton: {
-        minHeight: 44,
-        width: 50,
+        minHeight: 36,
+        width: 40,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        borderWidth: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginHorizontal: 8,
+        borderColor: '#222222'
+    },
+    showButton: {
+        height: 36,
+        width: 40,
         paddingHorizontal: 12,
         borderRadius: 6,
         borderWidth: 0,
@@ -126,9 +150,9 @@ const styles = StyleSheet.create({
         marginHorizontal: 8,
         backgroundColor: '#E8175D'
     },
-    showButton: {
-        height: 44,
-        width: 50,
+    swapButton: {
+        minHeight: 36,
+        width: 40,
         paddingHorizontal: 12,
         borderRadius: 6,
         borderWidth: 0,
