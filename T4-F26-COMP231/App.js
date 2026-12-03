@@ -22,8 +22,8 @@ const SCREENS = {
   wardrobe: ItemDetails,
   outfits: SavedOutfits,
   account: AccountScreen,
-  support: Support,
-  helpdesk: HelpDesk,
+  //support: Support, KEEP THIS COMMENTED OUT - HelpDesk is the new support page
+  support: HelpDesk,
   ticketSubmission: TicketSubmission,
   users: UserDirectory,
 };
@@ -69,3 +69,4 @@ const styles = StyleSheet.create({
   },
 });
 
+//us256TSK01 - Add a swap button

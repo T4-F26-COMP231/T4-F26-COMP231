@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View, Image, TouchableOpacity } from "react-native";
 import ItemPlaceholder from '../../assets/itemPlaceholder.png';
 import { formalityLabel } from '../constants/formalities';
+import VisibleIcon from '../../assets/visible.png';
+import HiddenIcon from '../../assets/hide.png';
 
 const ItemCard = ({ item, onPress }) => {
     const name = item?.title || item?.name || 'White Oxford Shirt';
@@ -17,6 +19,8 @@ const ItemCard = ({ item, onPress }) => {
         ? [category, colour, pattern, fit, formality, waterproof].filter(Boolean).join(' - ')
         : 'top - white - solid';
 
+    const [isHidden, setIsHidden] = useState(false);
+
     const itemBody = (
         <>
             <Image
@@ -27,8 +31,18 @@ const ItemCard = ({ item, onPress }) => {
                 <Text style={styles.nameText}>{name}</Text>
                 <Text style={styles.subtitleText}>{subtitle}</Text>
             </View>
+                <TouchableOpacity style={styles.hideButton} onPress={() => setIsHidden(!isHidden)}>
+                    {isHidden && <Image source={VisibleIcon} /> }
+                    {!isHidden && <Image source={HiddenIcon} />}
+                </TouchableOpacity>
         </>
     );
+
+    const hiddenBody = (
+        <View style={styles.hiddenCard}>
+            <Text style={styles.hiddenText} onPress={() => setIsHidden(!isHidden)}>One hidden item, click to show</Text>
+        </View>
+    )
 
     if (onPress) {
         return (
@@ -59,7 +73,7 @@ const ItemCard = ({ item, onPress }) => {
 
     return (
         <View style={styles.itemCard}>
-            {itemBody}
+            {!isHidden ? itemBody : hiddenBody}
         </View>
     );
 };
@@ -101,6 +115,37 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginLeft: 8,
     },
+    hideButton: {
+        minHeight: 44,
+        width: 50,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        borderWidth: 0,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginHorizontal: 8,
+        backgroundColor: '#E8175D'
+    },
+    showButton: {
+        height: 44,
+        width: 50,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        borderWidth: 0,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginHorizontal: 8,
+        backgroundColor: '#E8175D'
+    },
+    hiddenCard: {
+        flexDirection: 'row',
+    },
+    hiddenText: {
+        fontSize: 13,
+        fontStyle: 'italic',
+        color: '#666666',
+        textDecorationLine: 'underline'
+    },
     editButtonText: {
         fontSize: 13,
         fontWeight: '600',
@@ -119,3 +164,5 @@ const styles = StyleSheet.create({
 });
 
 export default ItemCard;
+
+//US228TASK03
