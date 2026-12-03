@@ -33,9 +33,11 @@ const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null
     const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
     const wardrobe = Array.isArray(stored) && stored.length > 0 ? stored : sampleItems;
 
+    const requiresWaterproof = /rain|drizzle|sleet|snow|blizzard|pellets/i.test(currentWeather || '');
+
     const itemsByCategory = (catKey) => {
         const cat = catKey.toLowerCase();
-        return wardrobe.filter((i) => (i.category || '').toLowerCase() === cat);
+        return wardrobe.filter((i) => (i.category || '').toLowerCase() === cat && (!requiresWaterproof || i.isWaterproof === true));
     };
 
     const pickFromCandidates = (catKey, candidates) => {

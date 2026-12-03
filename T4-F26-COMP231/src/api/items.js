@@ -16,13 +16,14 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const STORAGE_KEY = 'mycombo_wardrobe_items';
 
 const INITIAL_ITEMS = [
-  { id: 1, name: 'White oxford shirt', category: 'Top', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
-  { id: 2, name: 'Grey crew-neck tee', category: 'Top', colour: 'Grey', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
-  { id: 3, name: 'Navy chinos', category: 'Bottom', colour: 'Navy', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
-  { id: 4, name: 'Dark jeans', category: 'Bottom', colour: 'Black', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
-  { id: 5, name: 'Brown loafers', category: 'Footwear', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
-  { id: 6, name: 'White sneakers', category: 'Footwear', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
-  { id: 7, name: 'Brown leather belt', category: 'Accessory', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
+  { id: 1, name: 'White oxford shirt', category: 'Top', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Business casual', isWaterproof: false },
+  { id: 2, name: 'Grey crew-neck tee', category: 'Top', colour: 'Grey', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: true },
+  { id: 3, name: 'Navy chinos', category: 'Bottom', colour: 'Navy', pattern: 'Solid', fit: 'Regular', formality: 'Business casual', isWaterproof: true },
+  { id: 4, name: 'Dark jeans', category: 'Bottom', colour: 'Black', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: false },
+  { id: 5, name: 'Brown loafers', category: 'Footwear', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Business casual', isWaterproof: false },
+  { id: 6, name: 'White sneakers', category: 'Footwear', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: true },
+  { id: 7, name: 'Brown leather belt', category: 'Accessory', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: false },
+  { id: 8, name: 'Waterproof watch', category: 'Accessory', colour: 'Silver', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: true },
 ];
 
 let memoryItems = null;
