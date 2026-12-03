@@ -16,6 +16,7 @@ import { getWeather } from '../api/weather';
 
 export default function WeatherCard({
   initialPostalCode = '',
+  onTemperatureChange,
 }) {
   const [weather, setWeather] = useState(null);
   const [postalCode, setPostalCode] = useState(initialPostalCode);
@@ -52,6 +53,7 @@ export default function WeatherCard({
             });
 
             setWeather(result);
+            onTemperatureChange?.(result.condition);
             return;
       }
 
@@ -72,6 +74,7 @@ export default function WeatherCard({
             });
 
             setWeather(result);
+            onTemperatureChange?.(result.condition);
             return;
 
         } catch (gpsError) {
@@ -85,6 +88,7 @@ export default function WeatherCard({
 
     } catch (loadError) {
       setWeather(null);
+      onTemperatureChange?.(null);
       setError(
         loadError.message || 'Unable to load weather.'
       );

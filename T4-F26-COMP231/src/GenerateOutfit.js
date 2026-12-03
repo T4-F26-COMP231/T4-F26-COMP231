@@ -28,7 +28,7 @@ const isCompatibleWithSelected = (item, selectedItems) =>
         return areColoursCompatible(selectedItem.colour, item.colour);
     });
 
-const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null) => {
+const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null, currentWeather = null) => {
     // 1. Pull from the user's actual wardrobe (fall back to sampleItems only if wardrobe is empty)
     const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
     const wardrobe = Array.isArray(stored) && stored.length > 0 ? stored : sampleItems;
