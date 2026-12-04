@@ -7,9 +7,11 @@
 //US18 - Remove a clothing item (TSK01, TSK02)
 //US36 - Waterproof flag (TSK01)
 //US53 - Worn-count list, opened with the Usage button (TSK02)
+//US62 - Rest an overused item for two weeks, from the edit screen (TSK01)
 import { saveItem, uploadPhoto, deleteItem, fetchWardrobeItems, getStoredItems } from '../api/items';
 import ItemCard from './ItemCard';
 import WornCountList from './WornCountList';
+import { restItem, getRestUntil, formatRestUntil } from '../api/rest';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -102,6 +104,8 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   const [isWaterproof, setIsWaterproof] = useState(Boolean(item?.isWaterproof));
 
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
+  const [showRestConfirm, setShowRestConfirm] = useState(false);
+  const [restUntil, setRestUntil] = useState(() => (item ? getRestUntil(item) : null));
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState(null);
   const [collapsedSections, setCollapsedSections] = useState([]);
   const [deleteToastMessage, setDeleteToastMessage] = useState(null);
@@ -284,6 +288,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     setFit(itm.fit || 'Regular');
     setFormality(normalizeFormality(itm.formality) ?? DEFAULT_FORMALITY);
     setIsWaterproof(Boolean(itm.isWaterproof));
+    setRestUntil(getRestUntil(itm));
     setPhotoUri(null);
     setPhotoBlobUrl(itm.photoUrl || null);
     hideToast();
@@ -328,6 +333,23 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     resetForm();
     setViewMode('list');
     showGreenToast(toRemove.name ? `"${toRemove.name}" removed from wardrobe.` : 'Item removed from wardrobe.');
+  };
+
+  // US62 - Rest the item for two weeks: it is left out of outfit suggestions until then.
+  const handleConfirmRest = () => {
+    const toRest = selectedItem || item;
+    setShowRestConfirm(false);
+    if (!toRest) return;
+
+    const result = restItem(toRest);
+    if (!result.success) {
+      Alert.alert('Error', result.message || 'Failed to rest item.');
+      return;
+    }
+
+    setRestUntil(result.restUntil);
+    const name = toRest.name ? `"${toRest.name}"` : 'This item';
+    showGreenToast(`${name} is resting until ${formatRestUntil(result.restUntil)}.`);
   };
 
   const handleOpenCameraButton = async () => {
@@ -883,6 +905,30 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
           </View>
 
           {selectedItem && (
+            <View style={styles.restSection}>
+              <TouchableOpacity
+                style={[styles.restButton, restUntil && styles.restButtonDisabled]}
+                activeOpacity={0.7}
+                onPress={() => setShowRestConfirm(true)}
+                disabled={Boolean(restUntil)}
+                accessibilityRole="button"
+                accessibilityLabel="Rest item for 2 weeks"
+                accessibilityState={{ disabled: Boolean(restUntil) }}
+                testID="rest-item-button"
+              >
+                <Text style={[styles.restButtonText, restUntil && styles.restButtonTextDisabled]}>
+                  Rest for 2 weeks
+                </Text>
+              </TouchableOpacity>
+              <Text style={styles.hint} testID="rest-status">
+                {restUntil
+                  ? `Resting until ${formatRestUntil(restUntil)}. It is left out of outfit suggestions until then.`
+                  : 'Leave this item out of outfit suggestions for 2 weeks'}
+              </Text>
+            </View>
+          )}
+
+          {selectedItem && (
             <TouchableOpacity
               style={styles.removeButton}
               activeOpacity={0.7}
@@ -1227,6 +1273,56 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
                 <Text style={styles.confirmRemoveButtonText}>
                   Remove
                 </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* US62 - Rest Item Confirmation Modal */}
+      <Modal
+        visible={showRestConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowRestConfirm(false)}
+        testID="rest-confirm-modal"
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowRestConfirm(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss confirmation"
+          />
+
+          <View style={styles.modalContent} testID="rest-confirm-dialog">
+            <Text style={styles.modalTitle}>Rest item?</Text>
+
+            <Text style={styles.confirmDescription}>
+              {`${(selectedItem || item)?.name ? `"${(selectedItem || item).name}"` : 'This item'} will be left out of outfit suggestions for 2 weeks. It stays in your wardrobe and comes back to suggestions automatically.`}
+            </Text>
+
+            <View style={styles.confirmButtonContainer}>
+              <TouchableOpacity
+                style={styles.confirmCancelButton}
+                activeOpacity={0.7}
+                onPress={() => setShowRestConfirm(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel rest"
+                testID="cancel-rest-button"
+              >
+                <Text style={styles.confirmCancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.confirmRestButton}
+                activeOpacity={0.7}
+                onPress={handleConfirmRest}
+                accessibilityRole="button"
+                accessibilityLabel="Confirm rest item"
+                testID="confirm-rest-button"
+              >
+                <Text style={styles.confirmRestButtonText}>Rest</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1589,6 +1685,44 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: '#222222',
     fontWeight: '700',
+  },
+  restSection: {
+    marginTop: 12,
+  },
+  restButton: {
+    height: 48,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  restButtonDisabled: {
+    borderColor: '#BBBBBB',
+    backgroundColor: '#F5F5F5',
+  },
+  restButtonText: {
+    color: '#222222',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  restButtonTextDisabled: {
+    color: '#888888',
+  },
+  confirmRestButton: {
+    flex: 1,
+    height: 44,
+    backgroundColor: '#222222',
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmRestButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
   removeButton: {
     height: 48,
