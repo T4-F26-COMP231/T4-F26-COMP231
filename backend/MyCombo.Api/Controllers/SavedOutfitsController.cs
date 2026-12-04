@@ -225,4 +225,33 @@ public class SavedOutfitsController(AppDbContext db, DailyOutfitCache dailyOutfi
 
         return CreatedAtAction(nameof(GetSavedOutfit), new { userId, outfitId = outfit.Id }, responseDto);
     }
+
+    /// <summary>
+    /// US58 TSK03 – Deletes a saved outfit. Its items stay in the wardrobe, and wear history
+    /// logged with the outfit is kept (without the outfit).
+    /// </summary>
+    [HttpDelete("{outfitId:int}")]
+    public async Task<IActionResult> DeleteOutfit(int userId, int outfitId, CancellationToken ct = default)
+    {
+        var outfit = await db.Outfits
+            .Include(o => o.Items)
+            .SingleOrDefaultAsync(o => o.UserId == userId && o.Id == outfitId, ct);
+
+        if (outfit is null)
+        {
+            return NotFound();
+        }
+
+        var wearLog = await db.WearLog.Where(w => w.OutfitId == outfitId).ToListAsync(ct);
+        foreach (var entry in wearLog)
+        {
+            entry.OutfitId = null;
+        }
+
+        db.OutfitItems.RemoveRange(outfit.Items);
+        db.Outfits.Remove(outfit);
+        await db.SaveChangesAsync(ct);
+
+        return NoContent();
+    }
 }
