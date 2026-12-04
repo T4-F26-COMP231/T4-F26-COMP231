@@ -112,13 +112,15 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
         onSaveOutfit?.(outfitData);
     };
 
-    //logic to replace just one item.
+    //logic to replace just one item
+
     const replaceItem = (cat) => {
         let newOutfit = generateOutfit(1, null, wardrobeItems);
         setOutfit((prevOutfit) => ({
             ...prevOutfit,
             [cat]: newOutfit[cat]
         })); 
+        console.log('item replaced: ' + newOutfit[cat]);
     };
 
     return (
