@@ -8,10 +8,11 @@
 //US36 - Waterproof flag (TSK01)
 //US53 - Worn-count list, opened with the Usage button (TSK02)
 //US62 - Rest an overused item for two weeks, from the edit screen (TSK01)
+//US62 - A resting item is hidden in the wardrobe list; Show or End rest unhides it (TSK04)
 import { saveItem, uploadPhoto, deleteItem, fetchWardrobeItems, getStoredItems } from '../api/items';
 import ItemCard from './ItemCard';
 import WornCountList from './WornCountList';
-import { restItem, getRestUntil, formatRestUntil } from '../api/rest';
+import { restItem, endRest, getRestUntil, formatRestUntil } from '../api/rest';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -106,6 +107,8 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [showRestConfirm, setShowRestConfirm] = useState(false);
   const [restUntil, setRestUntil] = useState(() => (item ? getRestUntil(item) : null));
+  // Bumped when an item is unhidden, so the wardrobe list shows it again.
+  const [, setRestsVersion] = useState(0);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState(null);
   const [collapsedSections, setCollapsedSections] = useState([]);
   const [deleteToastMessage, setDeleteToastMessage] = useState(null);
@@ -350,6 +353,22 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     setRestUntil(result.restUntil);
     const name = toRest.name ? `"${toRest.name}"` : 'This item';
     showGreenToast(`${name} is resting until ${formatRestUntil(result.restUntil)}.`);
+  };
+
+  // US62 TSK04 - Unhide a resting item: its rest ends now, so it is back in the wardrobe and suggestions.
+  const handleUnhide = (itm) => {
+    if (!itm) return;
+    const result = endRest(itm);
+    if (!result.success) {
+      Alert.alert('Error', result.message || 'Failed to show item.');
+      return;
+    }
+    if (selectedItem && String(selectedItem.id) === String(itm.id)) {
+      setRestUntil(null);
+    }
+    setRestsVersion((v) => v + 1);
+    const name = itm.name ? `"${itm.name}"` : 'This item';
+    showGreenToast(`${name} is back in your wardrobe and outfit suggestions.`);
   };
 
   const handleOpenCameraButton = async () => {
@@ -674,13 +693,45 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
                       </Text>
                     </TouchableOpacity>
                     {!isCollapsed &&
-                      sectionItems.map((itm) => (
-                        <ItemCard
-                          key={itm.id}
-                          item={itm}
-                          onPress={() => handleSelectItem(itm)}
-                        />
-                      ))}
+                      sectionItems.map((itm) => {
+                        // US62 TSK04 - A resting item is hidden: only a short row with a Show button.
+                        const itemRestUntil = getRestUntil(itm);
+                        if (!itemRestUntil) {
+                          return (
+                            <ItemCard
+                              key={itm.id}
+                              item={itm}
+                              onPress={() => handleSelectItem(itm)}
+                            />
+                          );
+                        }
+                        const itemName = itm.name || 'Item';
+                        return (
+                          <View key={itm.id} style={styles.restedRow} testID={`rested-item-${itm.id}`}>
+                            <TouchableOpacity
+                              style={styles.restedInfo}
+                              activeOpacity={0.7}
+                              onPress={() => handleSelectItem(itm)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Edit ${itemName}, resting until ${formatRestUntil(itemRestUntil)}`}
+                            >
+                              <Text style={styles.restedText} numberOfLines={2}>
+                                {`${itemName} – resting until ${formatRestUntil(itemRestUntil)}`}
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={styles.showItemButton}
+                              activeOpacity={0.7}
+                              onPress={() => handleUnhide(itm)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Show ${itemName}`}
+                              testID={`show-item-button-${itm.id}`}
+                            >
+                              <Text style={styles.showItemButtonText}>Show</Text>
+                            </TouchableOpacity>
+                          </View>
+                        );
+                      })}
                   </View>
                 );
               })
@@ -925,6 +976,18 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
                   ? `Resting until ${formatRestUntil(restUntil)}. It is left out of outfit suggestions until then.`
                   : 'Leave this item out of outfit suggestions for 2 weeks'}
               </Text>
+              {restUntil && (
+                <TouchableOpacity
+                  style={[styles.restButton, styles.endRestButton]}
+                  activeOpacity={0.7}
+                  onPress={() => handleUnhide(selectedItem)}
+                  accessibilityRole="button"
+                  accessibilityLabel="End rest now"
+                  testID="end-rest-button"
+                >
+                  <Text style={styles.restButtonText}>End rest now</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
 
@@ -1688,6 +1751,46 @@ const styles = StyleSheet.create({
   },
   restSection: {
     marginTop: 12,
+  },
+  endRestButton: {
+    marginTop: 10,
+    marginBottom: 0,
+  },
+  restedRow: {
+    width: '100%',
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderBottomWidth: 0.9,
+    borderBottomColor: '#DDDDDD',
+  },
+  restedInfo: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  restedText: {
+    fontSize: 13,
+    fontStyle: 'italic',
+    color: '#666666',
+  },
+  showItemButton: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#222222',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  showItemButtonText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#222222',
   },
   restButton: {
     height: 48,

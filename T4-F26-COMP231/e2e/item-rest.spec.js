@@ -61,11 +61,11 @@ test('resting an item shows when the rest ends, and the item is still resting wh
   await expect(restStatus(page)).toContainText('Resting until Dec 16, 2026.');
   await expect(restButton(page)).toBeDisabled();
 
-  // It stays in the wardrobe, and is still resting after a reload.
+  // It stays in the wardrobe (hidden as a short row, US62 TSK04), and is still resting after a reload.
   await page.reload();
   await page.getByRole('tab', { name: 'Wardrobe' }).tap();
-  await expect(itemCard(page, 6)).toBeVisible();
-  await itemCard(page, 6).tap();
+  await expect(page.getByTestId('rested-item-6')).toBeVisible();
+  await page.getByTestId('rested-item-6').getByText('White sneakers – resting until Dec 16, 2026').tap();
   await expect(restStatus(page)).toContainText('Resting until Dec 16, 2026.');
   await expect(restButton(page)).toBeDisabled();
 });
