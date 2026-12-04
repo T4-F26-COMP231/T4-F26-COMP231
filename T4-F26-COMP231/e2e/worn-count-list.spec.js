@@ -4,7 +4,7 @@
 // Note: Sorted from least to most worn.
 //
 // Uses the app's sample data (no API URL): the White oxford shirt has been worn 3 times,
-// Brown loafers and the Brown leather belt never.
+// Brown loafers, the Brown leather belt and the Waterproof watch never.
 
 const { test, expect } = require('@playwright/test');
 
@@ -35,13 +35,13 @@ test('each item shows how many times it has been worn', async ({ page }) => {
 
 test('the list goes from least to most worn', async ({ page }) => {
   const rows = page.locator('[data-testid^="worn-count-row-"]');
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
 
   const ids = await rows.evaluateAll((els) =>
     els.map((el) => Number(el.dataset.testid.replace('worn-count-row-', '')))
   );
-  // Never worn (belt, loafers by name), then 1, 3, 3 (chinos before shirt by name), 6, 7.
-  expect(ids).toEqual([7, 5, 2, 3, 1, 4, 6]);
+  // Never worn (belt, loafers, watch by name), then 1, 3, 3 (chinos before shirt by name), 6, 7.
+  expect(ids).toEqual([7, 5, 8, 2, 3, 1, 4, 6]);
 });
 
 test('going back returns to the wardrobe', async ({ page }) => {
