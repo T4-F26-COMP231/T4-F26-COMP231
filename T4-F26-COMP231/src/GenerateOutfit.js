@@ -29,15 +29,17 @@ const isCompatibleWithSelected = (item, selectedItems) =>
         return areColoursCompatible(selectedItem.colour, item.colour);
     });
 
-const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null) => {
+const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null, currentWeather = null) => {
     // 1. Pull from the user's actual wardrobe (fall back to sampleItems only if wardrobe is empty)
     const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
     // US62 - Items that are resting are left out of suggestions until their rest ends.
     const wardrobe = withoutRestedItems(Array.isArray(stored) && stored.length > 0 ? stored : sampleItems);
 
+    const requiresWaterproof = /rain|drizzle|sleet|snow|blizzard|pellets/i.test(currentWeather || '');
+
     const itemsByCategory = (catKey) => {
         const cat = catKey.toLowerCase();
-        return wardrobe.filter((i) => (i.category || '').toLowerCase() === cat);
+        return wardrobe.filter((i) => (i.category || '').toLowerCase() === cat && (!requiresWaterproof || i.isWaterproof === true));
     };
 
     const pickFromCandidates = (catKey, candidates) => {

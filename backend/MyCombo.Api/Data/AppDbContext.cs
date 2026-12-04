@@ -36,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             item.Property(i => i.PhotoUrl).HasMaxLength(500);
             item.Property(i => i.Colour).HasMaxLength(30);
             item.Property(i => i.Pattern).HasMaxLength(30);
+            item.Property(i => i.IsWaterproof).HasDefaultValue(false);
 
             // Deleting an account deletes its wardrobe.
             item.HasOne(i => i.User).WithMany(u => u.Items)

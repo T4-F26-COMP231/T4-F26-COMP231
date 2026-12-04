@@ -23,12 +23,14 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     const [existingNames, setExistingNames] = useState([]);
     const [toastMessage, setToastMessage] = useState(null);
     const [wardrobeItems, setWardrobeItems] = useState(null);
-    const [outfit, setOutfit] = useState(() => generateOutfit(1));
+    const [condition, setCondition] = useState(null);
+    const [outfit, setOutfit] = useState(null);
+    //const [outfit, setOutfit] = useState(() => generateOutfit(1, null, null, null, condition));
     const toastTimeoutRef = useRef(null);
     const toastOpacity = useRef(new Animated.Value(0)).current;
 
     const handleReplaceSuggestion = () => {
-        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev));
+        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition));
     };
 
     const outfitItemsList = outfit
@@ -49,7 +51,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 if (active && res?.success && Array.isArray(res.data)) {
                     setWardrobeItems(res.data);
                     if (process.env.EXPO_PUBLIC_API_URL) {
-                        setOutfit(generateOutfit(1, null, res.data));
+                        setOutfit(generateOutfit(1, null, res.data, null, condition));
                     }
                 }
             })
@@ -61,6 +63,22 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
             active = false;
         };
     }, []);
+
+    useEffect(() => {
+        //console.log('Dashboard condition:', condition);
+
+        if (condition === null) return;
+
+        setOutfit(
+            generateOutfit(
+                1,
+                null,
+                wardrobeItems,
+                null,
+                condition
+            )
+        );
+    }, [condition, wardrobeItems]);
 
     useEffect(() => {
         return () => {
@@ -135,7 +153,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                     <Text>Today's recommendation - Work</Text>                
                 </View>
 
-                <WeatherCard />
+                <WeatherCard onTemperatureChange={setCondition} />
 
                 <View style={styles.reccomended}>
                     {outfit?.Top && <ItemCard item={outfit.Top} replace={() => replaceItem('Top')} />}
