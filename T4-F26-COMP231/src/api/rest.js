@@ -1,4 +1,4 @@
-// US62 - Rest an overused item for two weeks (TSK01)
+// US62 - Rest an overused item for two weeks (TSK01), and unhide it early (TSK04)
 // A rested item is left out of outfit suggestions until its rest ends, then it comes back
 // automatically. The rest-until dates are kept on this device, by item id.
 
@@ -62,6 +62,18 @@ export function restItem(itemOrId, now = new Date()) {
   const restUntil = new Date(now.getTime() + REST_DAYS * DAY_MS);
   writeRests({ ...readRests(), [String(id)]: restUntil.toISOString() });
   return { success: true, restUntil };
+}
+
+/** US62 TSK04 – Ends the item's rest early, so it is back in the wardrobe and suggestions. */
+export function endRest(itemOrId) {
+  const id = typeof itemOrId === 'object' && itemOrId !== null ? itemOrId.id : itemOrId;
+  if (id === undefined || id === null) {
+    return { success: false, message: 'This item is not resting.' };
+  }
+  const rests = { ...readRests() };
+  delete rests[String(id)];
+  writeRests(rests);
+  return { success: true };
 }
 
 /** The items that are not resting, for outfit suggestions. */
