@@ -3,6 +3,8 @@ import { getStoredItems } from './api/items';
 import { COLOURS } from './constants/colours';
 import { areColoursCompatible } from './utils/colourCompatibility';
 import { withoutRestedItems } from './api/rest';
+import { normalizeFormality } from './constants/formalities';
+import { formalityForOccasion } from './constants/occasions';
 
 // Tracking of shown item IDs per category to cycle through wardrobe items
 const shownIdsByCategory = {
@@ -29,7 +31,7 @@ const isCompatibleWithSelected = (item, selectedItems) =>
         return areColoursCompatible(selectedItem.colour, item.colour);
     });
 
-const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null, currentWeather = null) => {
+const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null, currentWeather = null, occasion = null) => {
     // 1. Pull from the user's actual wardrobe (fall back to sampleItems only if wardrobe is empty)
     const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
     // US62 - Items that are resting are left out of suggestions until their rest ends.
@@ -37,9 +39,14 @@ const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null
 
     const requiresWaterproof = /rain|drizzle|sleet|snow|blizzard|pellets/i.test(currentWeather || '');
 
+    // US25 - With an occasion, only items of its formality are used. Without one, nothing is filtered.
+    const occasionFormality = formalityForOccasion(occasion);
+
     const itemsByCategory = (catKey) => {
         const cat = catKey.toLowerCase();
-        return wardrobe.filter((i) => (i.category || '').toLowerCase() === cat && (!requiresWaterproof || i.isWaterproof === true));
+        return wardrobe.filter((i) => (i.category || '').toLowerCase() === cat
+            && (!requiresWaterproof || i.isWaterproof === true)
+            && (!occasionFormality || normalizeFormality(i.formality) === occasionFormality));
     };
 
     const pickFromCandidates = (catKey, candidates) => {
