@@ -1,9 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View, Image, TouchableOpacity } from "react-native";
 import ItemPlaceholder from '../../assets/itemPlaceholder.png';
 import { formalityLabel } from '../constants/formalities';
+import VisibleIcon from '../../assets/visible.png';
+import HiddenIcon from '../../assets/hide.png';
+import SwapIcon from '../../assets/swap.png';
 
-const ItemCard = ({ item, onPress }) => {
+const SwapButton = () => {
+    return (
+        <Pressable style={styles.swapButton}>
+            <Image source={SwapIcon} />
+        </Pressable>
+    );
+}
+
+const ItemCard = ({ item, onPress, replace }) => {
     const name = item?.title || item?.name || 'White Oxford Shirt';
     const category = (item?.category || 'top').toLowerCase();
     const colour = (item?.colour || item?.color || '').toLowerCase();
@@ -17,8 +28,11 @@ const ItemCard = ({ item, onPress }) => {
         ? [category, colour, pattern, fit, formality, waterproof].filter(Boolean).join(' - ')
         : 'top - white - solid';
 
-    const cardContent = (
-        <View style={styles.itemCard}>
+    const [isHidden, setIsHidden] = useState(false);
+    const [isSwappable, setIsSwappable] = useState(!onPress); // why is onPress being used as a boolean!!?? please enlighten me
+
+    const itemBody = (
+        <>
             <Image
                 source={item?.photoUrl ? { uri: item.photoUrl } : ItemPlaceholder}
                 style={styles.image}
@@ -27,25 +41,54 @@ const ItemCard = ({ item, onPress }) => {
                 <Text style={styles.nameText}>{name}</Text>
                 <Text style={styles.subtitleText}>{subtitle}</Text>
             </View>
-            {onPress && <Text style={styles.chevron}>›</Text>}
-        </View>
+                <TouchableOpacity style={styles.hideButton} onPress={() => setIsHidden(!isHidden)}>
+                    {isHidden && <Image source={VisibleIcon} /> }
+                    {!isHidden && <Image source={HiddenIcon} />}
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.swapButton} onPress={replace}>
+                    {isSwappable && <Image source={SwapIcon} />}
+                </TouchableOpacity>
+        </>
     );
+
+    const hiddenBody = (
+        <View style={styles.hiddenCard}>
+            <Text style={styles.hiddenText} onPress={() => setIsHidden(!isHidden)}>One hidden item, click to show</Text>
+        </View>
+    )
 
     if (onPress) {
         return (
-            <TouchableOpacity
-                onPress={onPress}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={`View ${name}`}
-                testID={item?.id ? `wardrobe-item-${item.id}` : 'wardrobe-item'}
-            >
-                {cardContent}
-            </TouchableOpacity>
+            <View style={styles.itemCard}>
+                <TouchableOpacity
+                    style={styles.cardMain}
+                    onPress={onPress}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${name}`}
+                    testID={item?.id ? `wardrobe-item-${item.id}` : 'wardrobe-item'}
+                >
+                    {itemBody}
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={styles.editButton}
+                    onPress={onPress}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${name}`}
+                    testID={item?.id ? `edit-item-button-${item.id}` : 'edit-item-button'}
+                >
+                    <Text style={styles.editButtonText}>Edit</Text>
+                </TouchableOpacity>
+            </View>
         );
     }
 
-    return cardContent;
+    return (
+        <View style={styles.itemCard}>
+            {!isHidden ? itemBody : hiddenBody}
+        </View>
+    );
 };
 
 const styles = StyleSheet.create({
@@ -69,6 +112,69 @@ const styles = StyleSheet.create({
         flexDirection: 'column',
         paddingHorizontal: 12,
     },
+    cardMain: {
+        flex: 1,
+        minWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    editButton: {
+        minHeight: 44,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: '#222222',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginLeft: 8,
+    },
+    hideButton: {
+        minHeight: 36,
+        width: 40,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        borderWidth: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginHorizontal: 8,
+        borderColor: '#222222'
+    },
+    showButton: {
+        height: 36,
+        width: 40,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        borderWidth: 0,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginHorizontal: 8,
+        backgroundColor: '#E8175D'
+    },
+    swapButton: {
+        minHeight: 36,
+        width: 40,
+        paddingHorizontal: 12,
+        borderRadius: 6,
+        borderWidth: 0,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginHorizontal: 8,
+        backgroundColor: '#E8175D'
+    },
+    hiddenCard: {
+        flexDirection: 'row',
+    },
+    hiddenText: {
+        fontSize: 13,
+        fontStyle: 'italic',
+        color: '#666666',
+        textDecorationLine: 'underline'
+    },
+    editButtonText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#222222',
+    },
     nameText: {
         fontWeight: 'bold',
         fontSize: 15,
@@ -79,12 +185,8 @@ const styles = StyleSheet.create({
         fontSize: 13,
         color: '#666666',
     },
-    chevron: {
-        fontSize: 22,
-        color: '#999999',
-        fontWeight: '300',
-        paddingHorizontal: 8,
-    },
 });
 
 export default ItemCard;
+
+//US228TASK03

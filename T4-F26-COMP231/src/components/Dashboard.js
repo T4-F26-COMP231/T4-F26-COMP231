@@ -16,17 +16,21 @@ const RECOMMENDED_ITEMS = [
     { id: 7, name: 'Brown Leather Belt', category: 'Accessory' },
 ];
 
+
+
 const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
     const [existingNames, setExistingNames] = useState([]);
     const [toastMessage, setToastMessage] = useState(null);
     const [wardrobeItems, setWardrobeItems] = useState(null);
-    const [outfit, setOutfit] = useState(() => generateOutfit(1));
+    const [condition, setCondition] = useState(null);
+    const [outfit, setOutfit] = useState(null);
+    //const [outfit, setOutfit] = useState(() => generateOutfit(1, null, null, null, condition));
     const toastTimeoutRef = useRef(null);
     const toastOpacity = useRef(new Animated.Value(0)).current;
 
     const handleReplaceSuggestion = () => {
-        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev));
+        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition));
     };
 
     const outfitItemsList = outfit
@@ -47,7 +51,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 if (active && res?.success && Array.isArray(res.data)) {
                     setWardrobeItems(res.data);
                     if (process.env.EXPO_PUBLIC_API_URL) {
-                        setOutfit(generateOutfit(1, null, res.data));
+                        setOutfit(generateOutfit(1, null, res.data, null, condition));
                     }
                 }
             })
@@ -59,6 +63,22 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
             active = false;
         };
     }, []);
+
+    useEffect(() => {
+        //console.log('Dashboard condition:', condition);
+
+        if (condition === null) return;
+
+        setOutfit(
+            generateOutfit(
+                1,
+                null,
+                wardrobeItems,
+                null,
+                condition
+            )
+        );
+    }, [condition, wardrobeItems]);
 
     useEffect(() => {
         return () => {
@@ -110,6 +130,17 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
         onSaveOutfit?.(outfitData);
     };
 
+    //logic to replace just one item
+
+    const replaceItem = (cat) => {
+        let newOutfit = generateOutfit(1, null, wardrobeItems);
+        setOutfit((prevOutfit) => ({
+            ...prevOutfit,
+            [cat]: newOutfit[cat]
+        })); 
+        console.log('item replaced: ' + newOutfit[cat]);
+    };
+
     return (
         <View style={styles.container}>
             <ScrollView>
@@ -127,12 +158,13 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                     key={1}
                     userId={1}
                 />
+                <WeatherCard onTemperatureChange={setCondition} />
 
                 <View style={styles.reccomended}>
-                    {outfit?.Top && <ItemCard item={outfit.Top} />}
-                    {outfit?.Bottom && <ItemCard item={outfit.Bottom} />}
-                    {outfit?.Footwear && <ItemCard item={outfit.Footwear} />}
-                    {outfit?.Accessory && <ItemCard item={outfit.Accessory} />}
+                    {outfit?.Top && <ItemCard item={outfit.Top} replace={() => replaceItem('Top')} />}
+                    {outfit?.Bottom && <ItemCard item={outfit.Bottom} replace={() =>replaceItem('Bottom')} />}
+                    {outfit?.Footwear && <ItemCard item={outfit.Footwear} replace={() => replaceItem('Footwear')} />}
+                    {outfit?.Accessory && <ItemCard item={outfit.Accessory} replace={() => replaceItem('Accessory')} />}
                 </View>
                 <View style={styles.buttonsContainer}>
                     <Pressable
@@ -183,6 +215,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     );
 };
 
+
 const styles = StyleSheet.create({
     container: {
         flex: 1,
@@ -215,6 +248,12 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'column',
         alignItems: 'center'
+    },
+    itemCardContainer: {
+        width: '100%',
+        alignItems:'center',
+        justifyContent: 'space-between',
+        flexDirection: 'row',
     },
     button: {
         flexDirection: 'row',

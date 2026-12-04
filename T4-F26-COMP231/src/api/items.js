@@ -16,13 +16,14 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const STORAGE_KEY = 'mycombo_wardrobe_items';
 
 const INITIAL_ITEMS = [
-  { id: 1, name: 'White oxford shirt', category: 'Top', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
-  { id: 2, name: 'Grey crew-neck tee', category: 'Top', colour: 'Grey', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
-  { id: 3, name: 'Navy chinos', category: 'Bottom', colour: 'Navy', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
-  { id: 4, name: 'Dark jeans', category: 'Bottom', colour: 'Black', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
-  { id: 5, name: 'Brown loafers', category: 'Footwear', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Business casual' },
-  { id: 6, name: 'White sneakers', category: 'Footwear', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
-  { id: 7, name: 'Brown leather belt', category: 'Accessory', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Casual' },
+  { id: 1, name: 'White oxford shirt', category: 'Top', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Business casual', isWaterproof: false },
+  { id: 2, name: 'Grey crew-neck tee', category: 'Top', colour: 'Grey', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: true },
+  { id: 3, name: 'Navy chinos', category: 'Bottom', colour: 'Navy', pattern: 'Solid', fit: 'Regular', formality: 'Business casual', isWaterproof: true },
+  { id: 4, name: 'Dark jeans', category: 'Bottom', colour: 'Black', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: false },
+  { id: 5, name: 'Brown loafers', category: 'Footwear', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Business casual', isWaterproof: false },
+  { id: 6, name: 'White sneakers', category: 'Footwear', colour: 'White', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: true },
+  { id: 7, name: 'Brown leather belt', category: 'Accessory', colour: 'Brown', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: false },
+  { id: 8, name: 'Waterproof watch', category: 'Accessory', colour: 'Silver', pattern: 'Solid', fit: 'Regular', formality: 'Casual', isWaterproof: true },
 ];
 
 let memoryItems = null;
@@ -123,6 +124,9 @@ export const saveItem = async (item) => {
     };
   }
 
+  // US17 – an item that already has an id is being edited: update it instead of adding a new one.
+  const isEdit = item.id !== undefined && item.id !== null;
+
   // Frontend validation only
   const savedItem = {
     id: item.id || Date.now(),
@@ -153,16 +157,18 @@ export const saveItem = async (item) => {
 
     return {
       success: true,
-      message: 'Item saved successfully.',
+      message: isEdit ? 'Item updated successfully.' : 'Item saved successfully.',
       data: savedItem,
     };
   }
 
   try {
+    const baseUrl = `${API_URL.replace(/\/+$/, '')}/api/wardrobe`;
     const response = await fetch(
-      `${API_URL.replace(/\/+$/, '')}/api/wardrobe`,
+      // US17 – PUT /api/wardrobe/{id} saves the edited tags on the same item.
+      isEdit ? `${baseUrl}/${encodeURIComponent(savedItem.id)}` : baseUrl,
       {
-        method: 'POST',
+        method: isEdit ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -170,21 +176,21 @@ export const saveItem = async (item) => {
       }
     );
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       return {
         success: false,
         message:
-          data.message 
+          data.message
           || data.title ||
-          'Failed to save item.',
+          (response.status === 404 ? 'This item no longer exists.' : 'Failed to save item.'),
       };
     }
 
     return {
       success: true,
-      message: 'Item saved successfully.',
+      message: isEdit ? 'Item updated successfully.' : 'Item saved successfully.',
       data,
     };
   } catch (error) {

@@ -18,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export default function WeatherCard({
   initialPostalCode = '',
   userId,
+  onTemperatureChange,
 }) {
   const [weather, setWeather] = useState(null);
   const [postalCode, setPostalCode] = useState(initialPostalCode);
@@ -68,6 +69,7 @@ export default function WeatherCard({
             setPostalCode(postalCodeValue);
             setUsingPostalCode(true);
             setWeather(result);
+            onTemperatureChange?.(result.condition);
             return;
       }
 
@@ -89,6 +91,7 @@ export default function WeatherCard({
 
             setUsingPostalCode(false);
             setWeather(result);
+            onTemperatureChange?.(result.condition);
             return;
 
         } catch (gpsError) {
@@ -119,6 +122,7 @@ export default function WeatherCard({
 
     } catch (loadError) {
       setWeather(null);
+      onTemperatureChange?.(null);
       setError(
         loadError.message || 'Unable to load weather.'
       );

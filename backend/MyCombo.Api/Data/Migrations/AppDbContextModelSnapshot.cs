@@ -51,7 +51,9 @@ namespace MyCombo.Api.Data.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<bool>("IsWaterproof")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Name")
                         .HasMaxLength(100)
