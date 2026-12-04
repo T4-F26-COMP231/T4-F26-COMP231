@@ -153,6 +153,11 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                     <Text>Today's recommendation - Work</Text>                
                 </View>
 
+                {/* TODO: Replace the hardcoded user ID withthe authenticated user's ID once athentication is integrated, so each user has their own saved postal code. */}
+                <WeatherCard 
+                    key={1}
+                    userId={1}
+                />
                 <WeatherCard onTemperatureChange={setCondition} />
 
                 <View style={styles.reccomended}>
