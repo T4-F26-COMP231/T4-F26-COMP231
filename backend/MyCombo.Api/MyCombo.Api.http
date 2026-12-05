@@ -117,3 +117,18 @@ Content-Type: application/json
 { "category": "Bottom", "colour": "Navy", "pattern": "Solid", "fit": "Slim", "formality": "Casual", "isWaterproof": false }
 
 ###
+
+### Add one sample wardrobe item
+POST {{baseUrl}}/api/wardrobe
+Content-Type: application/json
+
+{
+  "userId": 1,
+  "name": "White Cotton T-Shirt",
+  "category": "Top",
+  "colour": "White",
+  "pattern": "Solid",
+  "fit": "Regular",
+  "formality": "Casual",
+  "isWaterproof": false
+}
