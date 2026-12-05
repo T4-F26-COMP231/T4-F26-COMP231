@@ -174,6 +174,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
 
                 <WeatherCard 
                     onTemperatureChange={setCondition} 
+                    userId={1}
                     onTemperatureCChange={setTemperatureC} />
 
                 <View style={styles.reccomended}>
