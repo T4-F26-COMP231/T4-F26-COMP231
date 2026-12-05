@@ -40,6 +40,9 @@ Use `{{baseUrl}}` for the host in new requests. REST Client does not accept vari
 
 With no connection string, the API uses a temporary **in-memory database** with 4 sample users.
 Data is lost when the API stops. To use a real SQL Server database, see below.
+Alex (user 1) starts with 8 API examples plus all 30 sample clothing items from the frontend.
+The imported items use Casual formality because the frontend samples do not define formality;
+their style labels are not stored because they do not match the API's style options.
 
 ## Permissions and signing in (temporary)
 
@@ -123,3 +126,7 @@ dotnet ef database update --project MyCombo.Api
 ```
 
 Never commit connection strings or passwords. The deployed API reads `ConnectionStrings__DefaultConnection` from the App Service settings.
+The `SeedAlexSampleWardrobe` migration adds the 38 demo wardrobe items for
+`alex@example.com` (creating the sample Alex account if needed). It skips item names already in
+that wardrobe, so applying it to an existing database does not duplicate those samples. This is
+demo data; apply the migration only to databases where you want the sample wardrobe.

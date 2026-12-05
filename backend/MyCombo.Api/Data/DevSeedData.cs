@@ -47,6 +47,52 @@ public static class DevSeedData
         var watch = Item("Waterproof watch", ItemCategory.Accessory, ItemStyle.Classic, "Silver", ItemFormality.Casual, true);
         db.ClothingItems.AddRange(oxford, tee, chinos, jeans, loafers, sneakers, belt, watch);
 
+        // Keep the frontend's 30 sample items available from the API during local development.
+        var sampleItems = new (string Name, ItemCategory Category, string Colour, string Pattern, ItemFit Fit)[]
+        {
+            ("White Cotton T-Shirt", ItemCategory.Top, "White", "Solid", ItemFit.Regular),
+            ("Blue Denim Jeans", ItemCategory.Bottom, "Blue", "Solid", ItemFit.Slim),
+            ("Black Graphic Hoodie", ItemCategory.Top, "Black", "Graphic", ItemFit.Loose),
+            ("Grey Sweatpants", ItemCategory.Bottom, "Grey", "Solid", ItemFit.Loose),
+            ("White Running Shoes", ItemCategory.Footwear, "White", "Solid", ItemFit.Regular),
+            ("Red Plaid Flannel Shirt", ItemCategory.Top, "Red", "Plaid", ItemFit.Regular),
+            ("Black Canvas Sneakers", ItemCategory.Footwear, "Black", "Solid", ItemFit.Regular),
+            ("Denim Jacket", ItemCategory.Top, "Blue", "Solid", ItemFit.Loose),
+            ("Navy Work Polo", ItemCategory.Top, "Navy", "Solid", ItemFit.Regular),
+            ("Black Cargo Pants", ItemCategory.Bottom, "Black", "Solid", ItemFit.Loose),
+            ("Steel-Toe Work Boots", ItemCategory.Footwear, "Brown", "Leather", ItemFit.Regular),
+            ("Grey Work Shirt", ItemCategory.Top, "Grey", "Solid", ItemFit.Regular),
+            ("Khaki Work Pants", ItemCategory.Bottom, "Tan", "Solid", ItemFit.Regular),
+            ("Black Utility Jacket", ItemCategory.Top, "Black", "Solid", ItemFit.Loose),
+            ("Black Leather Work Belt", ItemCategory.Accessory, "Black", "Leather", ItemFit.Regular),
+            ("Light Blue Dress Shirt", ItemCategory.Top, "Light Blue", "Solid", ItemFit.Slim),
+            ("Charcoal Dress Pants", ItemCategory.Bottom, "Charcoal", "Solid", ItemFit.Slim),
+            ("Brown Leather Loafers", ItemCategory.Footwear, "Brown", "Leather", ItemFit.Regular),
+            ("Navy Striped Sweater", ItemCategory.Top, "Navy", "Stripes", ItemFit.Regular),
+            ("Brown Leather Dress Belt", ItemCategory.Accessory, "Brown", "Leather", ItemFit.Regular),
+            ("Green Cotton T-Shirt", ItemCategory.Top, "Green", "Solid", ItemFit.Regular),
+            ("Purple Casual Pants", ItemCategory.Bottom, "Purple", "Solid", ItemFit.Regular),
+            ("Yellow Polo Shirt", ItemCategory.Top, "Yellow", "Solid", ItemFit.Regular),
+            ("Orange Sneakers", ItemCategory.Footwear, "Orange", "Solid", ItemFit.Regular),
+            ("Pink Casual Shirt", ItemCategory.Top, "Pink", "Solid", ItemFit.Regular),
+            ("Olive Cargo Pants", ItemCategory.Bottom, "Olive", "Solid", ItemFit.Loose),
+            ("Burgundy Loafers", ItemCategory.Footwear, "Burgundy", "Solid", ItemFit.Regular),
+            ("Multicolour Scarf", ItemCategory.Accessory, "Multicolour", "Stripes", ItemFit.Regular),
+            ("Beige Chino Pants", ItemCategory.Bottom, "Beige", "Solid", ItemFit.Regular),
+            ("Red Baseball Cap", ItemCategory.Accessory, "Red", "Solid", ItemFit.Regular),
+        };
+
+        db.ClothingItems.AddRange(sampleItems.Select(sample => new ClothingItem
+        {
+            User = alex,
+            Name = sample.Name,
+            Category = sample.Category,
+            Colour = sample.Colour,
+            Pattern = sample.Pattern,
+            Fit = sample.Fit,
+            Formality = ItemFormality.Casual,
+        }));
+
         Outfit SavedOutfit(string name, string? tag, int daysAgo, params ClothingItem[] items) => new()
         {
             User = alex,

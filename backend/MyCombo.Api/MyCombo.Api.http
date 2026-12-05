@@ -120,3 +120,18 @@ Content-Type: application/json
 DELETE {{baseUrl}}/api/users/1/outfits/2
 
 ###
+
+### Add one sample wardrobe item
+POST {{baseUrl}}/api/wardrobe
+Content-Type: application/json
+
+{
+  "userId": 1,
+  "name": "White Cotton T-Shirt",
+  "category": "Top",
+  "colour": "White",
+  "pattern": "Solid",
+  "fit": "Regular",
+  "formality": "Casual",
+  "isWaterproof": false
+}
