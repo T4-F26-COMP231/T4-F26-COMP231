@@ -18,8 +18,8 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "test:e2e": "playwright test --grep-invert \"Weather Card Acceptance Tests\"",
     "test:e2e:weather": "playwright test --config=e2e/config/playwright.weather.config.js",
     "test:e2e:all": "npm run test:e2e && npm run test:e2e:weather",

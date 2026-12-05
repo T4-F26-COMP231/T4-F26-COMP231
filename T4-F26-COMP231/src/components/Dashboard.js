@@ -155,10 +155,9 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
 
                 {/* TODO: Replace the hardcoded user ID withthe authenticated user's ID once athentication is integrated, so each user has their own saved postal code. */}
                 <WeatherCard 
-                    key={1}
                     userId={1}
+                    onTemperatureChange={setCondition}
                 />
-                <WeatherCard onTemperatureChange={setCondition} />
 
                 <View style={styles.reccomended}>
                     {outfit?.Top && <ItemCard item={outfit.Top} replace={() => replaceItem('Top')} />}
