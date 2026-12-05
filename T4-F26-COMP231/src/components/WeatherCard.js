@@ -19,6 +19,7 @@ export default function WeatherCard({
   initialPostalCode = '',
   userId,
   onTemperatureChange,
+  onTemperatureCChange,
 }) {
   const [weather, setWeather] = useState(null);
   const [postalCode, setPostalCode] = useState(initialPostalCode);
@@ -70,6 +71,8 @@ export default function WeatherCard({
             setUsingPostalCode(true);
             setWeather(result);
             onTemperatureChange?.(result.condition);
+            // US35-TSK2 - Pass the numerical temperature for the warm-layer rule
+            onTemperatureCChange?.(result.temperatureC);
             return;
       }
 
@@ -92,6 +95,8 @@ export default function WeatherCard({
             setUsingPostalCode(false);
             setWeather(result);
             onTemperatureChange?.(result.condition);
+            // US35-TSK2 - Pass the numerical temperature for the warm-layer rule
+            onTemperatureCChange?.(result.temperatureC);
             return;
 
         } catch (gpsError) {
@@ -123,6 +128,7 @@ export default function WeatherCard({
     } catch (loadError) {
       setWeather(null);
       onTemperatureChange?.(null);
+      onTemperatureCChange?.(null);
       setError(
         loadError.message || 'Unable to load weather.'
       );

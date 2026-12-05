@@ -8,6 +8,8 @@ import SaveOutfitDialog from './SaveOutfitDialog';
 import generateOutfit from '../GenerateOutfit';
 import { fetchWardrobeItems } from '../api/items';
 import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
+import { requiresWarmLayer } from '../utils/temperatureRules';
+import WarmLayerDialog from './WarmLayerDialog';
 
 const RECOMMENDED_ITEMS = [
     { id: 1, name: 'White Oxford Shirt', category: 'Top' },
@@ -25,12 +27,17 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     const [wardrobeItems, setWardrobeItems] = useState(null);
     const [condition, setCondition] = useState(null);
     const [outfit, setOutfit] = useState(null);
+    const [temperatureC, setTemperatureC] = useState(null);
+    const [showWarmLayerDialog, setShowWarmLayerDialog] = useState(false);
     //const [outfit, setOutfit] = useState(() => generateOutfit(1, null, null, null, condition));
     const toastTimeoutRef = useRef(null);
     const toastOpacity = useRef(new Animated.Value(0)).current;
 
     const handleReplaceSuggestion = () => {
         setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition));
+
+        // US35 TSK02 – Recommend a warm layer when the temperature is below 5°C.
+        setShowWarmLayerDialog(requiresWarmLayer(temperatureC));
     };
 
     const outfitItemsList = outfit
@@ -79,6 +86,18 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
             )
         );
     }, [condition, wardrobeItems]);
+
+    // US35-TSK02 - Displays a warm-layer recommendation
+    // when an outfit is available and the temperature is below 5.
+    useEffect(() => {
+        if (!requiresWarmLayer(temperatureC)) {
+            setShowWarmLayerDialog(false);
+            return;
+        }
+        if (outfit) {
+            setShowWarmLayerDialog(true);
+        }
+    }, [temperatureC, Boolean(outfit)]);
 
     useEffect(() => {
         return () => {
@@ -153,11 +172,10 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                     <Text>Today's recommendation - Work</Text>                
                 </View>
 
-                {/* TODO: Replace the hardcoded user ID withthe authenticated user's ID once athentication is integrated, so each user has their own saved postal code. */}
                 <WeatherCard 
+                    onTemperatureChange={setCondition} 
                     userId={1}
-                    onTemperatureChange={setCondition}
-                />
+                    onTemperatureCChange={setTemperatureC} />
 
                 <View style={styles.reccomended}>
                     {outfit?.Top && <ItemCard item={outfit.Top} replace={() => replaceItem('Top')} />}
@@ -194,6 +212,12 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                     onSave={handleSaveOutfit}
                     items={outfitItemsList}
                     existingNames={existingNames}
+                />
+                {/* US35 TSK02 – Warm-layer recommendation dialog */}
+                <WarmLayerDialog
+                    visible={showWarmLayerDialog}
+                    temperatureC={temperatureC}
+                    onClose={() => setShowWarmLayerDialog(false)}
                 />
             </ScrollView>
 
