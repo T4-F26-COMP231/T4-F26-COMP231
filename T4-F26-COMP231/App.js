@@ -22,8 +22,7 @@ const SCREENS = {
   wardrobe: ItemDetails,
   outfits: SavedOutfits,
   account: AccountScreen,
-  //support: Support, KEEP THIS COMMENTED OUT - HelpDesk is the new support page
-  support: HelpDesk,
+  support: HelpDesk, //HelpDesk merged with Support page. Imports TicketSubmission as a component
   ticketSubmission: TicketSubmission,
   users: UserDirectory,
 };

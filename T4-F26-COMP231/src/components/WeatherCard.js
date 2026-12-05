@@ -15,7 +15,7 @@ import * as Location from 'expo-location';
 import { getWeather } from '../api/weather';
 
 export default function WeatherCard({
-  initialPostalCode = '',
+  initialPostalCode = 'M1K 5E9',
   onTemperatureChange,
 }) {
   const [weather, setWeather] = useState(null);

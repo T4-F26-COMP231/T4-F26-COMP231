@@ -4,6 +4,7 @@ import { Collapsible } from "react-native-collapsible";
 import Accordion from 'react-native-collapsible/Accordion';
 import Logo from '../../assets/MyComboLogo.png';
 import faq from "../api/faq";
+import TicketSubmission from "./TicketSubmission";
 
 const AnswerCard = ({q}) => {
 
@@ -52,6 +53,7 @@ const HelpDesk = ({ onNavigate }) => {
                     </React.Fragment>
                 )}
                 </View>
+                <TicketSubmission />
             </ScrollView>
         </View>
     );
