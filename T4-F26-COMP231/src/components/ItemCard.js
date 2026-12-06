@@ -45,9 +45,11 @@ const ItemCard = ({ item, onPress, replace }) => {
                     {isHidden && <Image source={VisibleIcon} /> }
                     {!isHidden && <Image source={HiddenIcon} />}
                 </TouchableOpacity>
+                {isSwappable && 
                 <TouchableOpacity style={styles.swapButton} onPress={replace}>
-                    {isSwappable && <Image source={SwapIcon} />}
+                    <Image source={SwapIcon} />
                 </TouchableOpacity>
+                }
         </>
     );
 
