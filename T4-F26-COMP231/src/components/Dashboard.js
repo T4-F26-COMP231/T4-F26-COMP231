@@ -74,18 +74,8 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
 
     useEffect(() => {
         //console.log('Dashboard condition:', condition);
-
         if (condition === null) return;
-
-        setOutfit(
-            generateOutfit(
-                1,
-                null,
-                wardrobeItems,
-                null,
-                condition
-            )
-        );
+        setOutfit(generateOutfit(1, null, wardrobeItems, null, condition));
     }, [condition, wardrobeItems]);
 
     // US35-TSK02 - Displays a warm-layer recommendation
@@ -132,6 +122,10 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
             }, autoHideMs);
         }
     };
+    
+    useEffect(() => {
+        console.log(outfit);
+    })
 
     const handleSaveOutfit = async (outfitData) => {
         setIsSaveDialogOpen(false);

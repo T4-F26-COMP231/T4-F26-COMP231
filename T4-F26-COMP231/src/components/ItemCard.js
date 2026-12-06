@@ -53,6 +53,7 @@ const ItemCard = ({ item, onPress, replace }) => {
                     testID={replace ? `swap-item-${category}` : undefined}>
                     {isSwappable && <Image source={SwapIcon} />}
                 </TouchableOpacity>
+                }
         </>
     );
 

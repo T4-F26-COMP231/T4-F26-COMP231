@@ -8,6 +8,8 @@ import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View, 
 import Logo from '../../assets/MyComboLogo.png';
 import { deleteOutfit, fetchSavedOutfits } from '../api/outfits';
 import EditOutfit from './EditOutfit';
+import NewOutfit from './NewOutfit';
+import generateOutfit from '../GenerateOutfit';
 
 // TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
 // User 1 is Alex Morgan in the API's sample data.
@@ -44,6 +46,7 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [newOutfit, setNewOutfit] = useState(false); 
   const [deletedMessage, setDeletedMessage] = useState(null);
   const deletedTimeoutRef = useRef(null);
 
@@ -84,13 +87,17 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
     setLoading(false);
   };
 
+  const initiateNewOutfit = () => {
+
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
          <Image source={Logo} style={styles.logoImg} />
         <Text style={styles.username}>{user.displayName}</Text>
       </View>
-
+    
       {selectedOutfit ? (
         <EditOutfit
           outfit={selectedOutfit}
@@ -110,7 +117,10 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
             <Text style={styles.retryText}>Try again</Text>
           </Pressable>
         </View>
+      ) : newOutfit ? (
+        <NewOutfit onBack={() => setNewOutfit(false)}/>
       ) : (
+        <>
         <FlatList
           data={fillLastRow(outfits)}
           keyExtractor={(outfit) => String(outfit.id)}
@@ -147,6 +157,10 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
             )
           }
         />
+        <Pressable style={styles.newOutfitButton} onPress={() => setNewOutfit(true)}>
+          <Text> New Outfit </Text>  
+        </Pressable> 
+        </>
       )}
     </View>
   );
@@ -327,6 +341,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: '#222222',
+  },
+  newOutfitButton: {
+    minHeight: 44,
+    marginTop: 8,
+    borderRadius: 6,
+    borderWidth: 0,
+    backgroundColor: '#E8175D',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    width: '90%',
+    marginBottom: 15,
+    margin: 'auto'
   },
   spacer: {
     flexGrow: 1,

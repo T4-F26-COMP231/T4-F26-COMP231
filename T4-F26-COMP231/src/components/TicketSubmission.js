@@ -37,25 +37,11 @@ export default function TicketSubmission({ onSubmit, onNavigate }) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Image source={Logo} style={styles.logoImg} />
-        <Text style={styles.username}>Alex Morgan</Text>
-      </View>
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable
-          onPress={() => onNavigate('support')}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          testID="back-to-support-button"
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.backText}>‹ Go back</Text>
-        </Pressable>
         <Text style={styles.title}>Submit a support ticket</Text>
 
         <View style={styles.field}>
