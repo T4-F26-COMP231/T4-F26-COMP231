@@ -10,6 +10,7 @@ import { fetchWardrobeItems } from '../api/items';
 import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
 import { requiresWarmLayer } from '../utils/temperatureRules';
 import WarmLayerDialog from './WarmLayerDialog';
+import { swapItem } from '../utils/swapItem';
 
 const RECOMMENDED_ITEMS = [
     { id: 1, name: 'White Oxford Shirt', category: 'Top' },
@@ -146,12 +147,27 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     //logic to replace just one item
 
     const replaceItem = (cat) => {
-        let newOutfit = generateOutfit(1, null, wardrobeItems);
-        setOutfit((prevOutfit) => ({
-            ...prevOutfit,
-            [cat]: newOutfit[cat]
-        })); 
-        console.log('item replaced: ' + newOutfit[cat]);
+        setOutfit((prevOutfit) => {
+            if (!prevOutfit) {
+                return prevOutfit;
+            }
+
+            const replacementItem = swapItem(
+                cat,
+                wardrobeItems,
+                prevOutfit,
+                condition
+            );
+
+            if (!replacementItem) {
+                return prevOutfit;
+            }
+
+            return {
+                ...prevOutfit,
+                [cat]: replacementItem
+            };
+        }); 
     };
 
     return (
