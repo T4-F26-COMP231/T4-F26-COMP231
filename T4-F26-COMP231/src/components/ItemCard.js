@@ -38,16 +38,20 @@ const ItemCard = ({ item, onPress, replace }) => {
                 style={styles.image}
             />
             <View style={styles.title}>
-                <Text style={styles.nameText}>{name}</Text>
-                <Text style={styles.subtitleText}>{subtitle}</Text>
+                <Text style={styles.nameText}
+                    testID={replace ? `outfit-item-name-${category}` : undefined}>{name}</Text>
+                <Text style={styles.subtitleText}
+                    testID={replace ? `outfit-item-details-${category}` : undefined}>{subtitle}</Text>
             </View>
                 <TouchableOpacity style={styles.hideButton} onPress={() => setIsHidden(!isHidden)}>
                     {isHidden && <Image source={VisibleIcon} /> }
                     {!isHidden && <Image source={HiddenIcon} />}
                 </TouchableOpacity>
-                {isSwappable && 
-                <TouchableOpacity style={styles.swapButton} onPress={replace}>
-                    <Image source={SwapIcon} />
+                <TouchableOpacity style={styles.swapButton} onPress={replace}
+                    accessibilityRole={replace ? "button" : undefined}
+                    accessibilityLabel={replace ? `Swap ${category}` : undefined}
+                    testID={replace ? `swap-item-${category}` : undefined}>
+                    {isSwappable && <Image source={SwapIcon} />}
                 </TouchableOpacity>
                 }
         </>
