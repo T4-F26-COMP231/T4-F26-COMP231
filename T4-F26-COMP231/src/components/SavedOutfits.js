@@ -1,11 +1,12 @@
 // US31 – View saved outfits (TSK01): the Saved Outfits grid.
 // Shows every saved outfit as a card with its items, name, tag and saved date.
 // US58 – Delete a saved outfit (TSK01): Edit button on each saved outfit card opens EditOutfit.
+// US58 – TSK03: deleting an outfit from EditOutfit removes it from this list.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View, } from 'react-native';
 import Logo from '../../assets/MyComboLogo.png';
-import { fetchSavedOutfits } from '../api/outfits';
+import { deleteOutfit, fetchSavedOutfits } from '../api/outfits';
 import EditOutfit from './EditOutfit';
 import NewOutfit from './NewOutfit';
 import generateOutfit from '../GenerateOutfit';
@@ -46,6 +47,10 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [newOutfit, setNewOutfit] = useState(false); 
+  const [deletedMessage, setDeletedMessage] = useState(null);
+  const deletedTimeoutRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(deletedTimeoutRef.current), []);
 
   const load = useCallback(async () => {
     try {
@@ -64,6 +69,16 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
     setRefreshing(true);
     await load();
     setRefreshing(false);
+  };
+
+  // US58 – delete the outfit, go back to the list and say it was deleted.
+  const handleDelete = async (outfit) => {
+    await deleteOutfit(outfit.id, { userId: user.id });
+    setOutfits((prev) => prev.filter((o) => o.id !== outfit.id));
+    setSelectedOutfit(null);
+    setDeletedMessage(`"${outfit.name}" deleted.`);
+    clearTimeout(deletedTimeoutRef.current);
+    deletedTimeoutRef.current = setTimeout(() => setDeletedMessage(null), 4000);
   };
 
   const handleRetry = async () => {
@@ -87,6 +102,7 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
         <EditOutfit
           outfit={selectedOutfit}
           onBack={() => setSelectedOutfit(null)}
+          onDelete={handleDelete}
         />
       ) : loading ? (
         <ActivityIndicator style={styles.centered} />
@@ -114,9 +130,16 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
           refreshing={refreshing}
           onRefresh={handleRefresh}
           ListHeaderComponent={
-            <Text style={styles.title}>
-              Saved outfits{outfits.length > 0 ? ` (${outfits.length})` : ''}
-            </Text>
+            <>
+              <Text style={styles.title}>
+                Saved outfits{outfits.length > 0 ? ` (${outfits.length})` : ''}
+              </Text>
+              {deletedMessage ? (
+                <Text style={styles.deletedMessage} testID="outfit-deleted-status">
+                  {deletedMessage}
+                </Text>
+              ) : null}
+            </>
           }
           ListEmptyComponent={
             <View style={styles.emptyBox}>
@@ -214,6 +237,15 @@ function ItemTile({ item }) {
 }
 
 const styles = StyleSheet.create({
+  deletedMessage: {
+    marginBottom: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    backgroundColor: '#E7F6EC',
+    color: '#1E6B3A',
+    fontSize: 14,
+  },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',

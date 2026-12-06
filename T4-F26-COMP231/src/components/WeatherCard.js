@@ -13,15 +13,21 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import { getWeather } from '../api/weather';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function WeatherCard({
-  initialPostalCode = 'M1K 5E9',
+  initialPostalCode = '',
+  userId,
   onTemperatureChange,
+  onTemperatureCChange,
 }) {
   const [weather, setWeather] = useState(null);
   const [postalCode, setPostalCode] = useState(initialPostalCode);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [usingPostalCode, setUsingPostalCode] = useState(false);
+
+  const storageKey = `weatherPostalCode_${userId}`;
 
   async function loadWeather(postalCodeOverride = null) {
     setLoading(true);
@@ -37,7 +43,7 @@ export default function WeatherCard({
 
             //Check if postal code is empty
             if (!postalCodeValue) {
-                throw new Error('Pleas enter a postal code.');
+                throw new Error('Please enter a postal code.');
             }
 
             //Validate Canadian postal code format
@@ -52,8 +58,21 @@ export default function WeatherCard({
                 postalCode: postalCodeValue,
             });
 
+            // Save the postal code
+            try {
+              if (userId != null) {
+                await AsyncStorage.setItem(storageKey, postalCodeValue);
+              }
+            } catch (storageError) {
+              console.log('Unable to save postal code: ', storageError);
+            }
+
+            setPostalCode(postalCodeValue);
+            setUsingPostalCode(true);
             setWeather(result);
             onTemperatureChange?.(result.condition);
+            // US35-TSK2 - Pass the numerical temperature for the warm-layer rule
+            onTemperatureCChange?.(result.temperatureC);
             return;
       }
 
@@ -73,8 +92,11 @@ export default function WeatherCard({
                 longitude: position.coords.longitude,
             });
 
+            setUsingPostalCode(false);
             setWeather(result);
             onTemperatureChange?.(result.condition);
+            // US35-TSK2 - Pass the numerical temperature for the warm-layer rule
+            onTemperatureCChange?.(result.temperatureC);
             return;
 
         } catch (gpsError) {
@@ -83,12 +105,30 @@ export default function WeatherCard({
         }
       }
 
-      //GPS unavailable or permission denied
+      
+      // Retrieve the previously saved postal code
+      const savedPostalCode = userId != null ? await AsyncStorage.getItem(storageKey) : null;
+
+      // Use the saved postal code if GPS is unavailable
+      if (savedPostalCode) {
+        setPostalCode(savedPostalCode);
+
+        const result = await getWeather({
+          postalCode: savedPostalCode,
+        });
+        setUsingPostalCode(true);
+        setWeather(result);
+        return;
+      }
+
+      //GPS unavailable and no saved postal code
       throw new Error('Location unavailable. Enter a postal code.');
+
 
     } catch (loadError) {
       setWeather(null);
       onTemperatureChange?.(null);
+      onTemperatureCChange?.(null);
       setError(
         loadError.message || 'Unable to load weather.'
       );
@@ -99,8 +139,11 @@ export default function WeatherCard({
 
   // Load weather when the card appears.
   useEffect(() => {
+    setWeather(null);
+    setPostalCode(initialPostalCode);
+    setUsingPostalCode(false);
     loadWeather();
-  }, []);
+  }, [userId]);
 
   if (loading) {
     return (
@@ -195,6 +238,22 @@ export default function WeatherCard({
               </View>
             ))}
           </View>
+
+          {usingPostalCode && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Change postal code"
+                style={styles.changePostalCodeButton}
+                onPress={() => {
+                  setWeather(null);
+                  setError('');
+                }}
+              >
+                <Text style={styles.changePostalCodeText}>
+                  Change postal code
+                </Text>
+              </Pressable>
+            )}
         </>
       ) : (
         <>
@@ -378,4 +437,15 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
   },
+  changePostalCodeButton: {
+  marginTop: 12,
+  paddingVertical: 8,
+  alignItems: 'center',
+},
+changePostalCodeText: {
+  color: '#D6D6D6',
+  fontSize: 12,
+  fontWeight: '600',
+  textDecorationLine: 'underline',
+},
 });

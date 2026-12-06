@@ -116,6 +116,9 @@ Content-Type: application/json
 
 { "category": "Bottom", "colour": "Navy", "pattern": "Solid", "fit": "Slim", "formality": "Casual", "isWaterproof": false }
 
+### US58 – Delete Alex Morgan's saved outfit 2 (its items stay in the wardrobe)
+DELETE {{baseUrl}}/api/users/1/outfits/2
+
 ###
 
 ### Add one sample wardrobe item
