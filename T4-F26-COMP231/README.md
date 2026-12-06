@@ -63,7 +63,21 @@ The app is in this folder (Expo / React Native). The API is in [`../backend`](..
 
 ### Tests
 
+Run the API tests from the backend directory:
+
 ```powershell
-cd backend; dotnet test               # API tests
-cd T4-F26-COMP231; npm run test:e2e   # browser tests (set $env:PW_CHANNEL="msedge" to use Edge)
+cd backend
+dotnet test
+```
+
+Run the frontend acceptance tests:
+
+```powershell
+cd T4-F26-COMP231
+
+npm run test:e2e          # Default browser acceptance tests
+npm run test:e2e:weather  # US34 - Weather card acceptance tests
+npm run test:colour       # US22 - Colour compatibility tests
+npm run test:e2e:swap     # US28 - Item swapping acceptance tests
+npm run test:e2e:all      # All acceptance test suites
 ```
