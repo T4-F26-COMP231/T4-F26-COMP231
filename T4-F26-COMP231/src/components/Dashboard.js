@@ -11,6 +11,7 @@ import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
 import { requiresWarmLayer } from '../utils/temperatureRules';
 import WarmLayerDialog from './WarmLayerDialog';
 import { swapItem } from '../utils/swapItem';
+import { Picker } from '@react-native-picker/picker';
 
 const RECOMMENDED_ITEMS = [
     { id: 1, name: 'White Oxford Shirt', category: 'Top' },
@@ -18,8 +19,6 @@ const RECOMMENDED_ITEMS = [
     { id: 5, name: 'Brown Loafers', category: 'Footwear' },
     { id: 7, name: 'Brown Leather Belt', category: 'Accessory' },
 ];
-
-
 
 const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
@@ -33,9 +32,10 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     //const [outfit, setOutfit] = useState(() => generateOutfit(1, null, null, null, condition));
     const toastTimeoutRef = useRef(null);
     const toastOpacity = useRef(new Animated.Value(0)).current;
+    const [formality, setFormality] = useState('casual');
 
     const handleReplaceSuggestion = () => {
-        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition));
+        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition, formality));
 
         // US35 TSK02 – Recommend a warm layer when the temperature is below 5°C.
         setShowWarmLayerDialog(requiresWarmLayer(temperatureC));
@@ -59,7 +59,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 if (active && res?.success && Array.isArray(res.data)) {
                     setWardrobeItems(res.data);
                     if (process.env.EXPO_PUBLIC_API_URL) {
-                        setOutfit(generateOutfit(1, null, res.data, null, condition));
+                        setOutfit(generateOutfit(1, null, res.data, null, condition, formality));
                     }
                 }
             })
@@ -75,7 +75,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     useEffect(() => {
         //console.log('Dashboard condition:', condition);
         if (condition === null) return;
-        setOutfit(generateOutfit(1, null, wardrobeItems, null, condition));
+        setOutfit(generateOutfit(1, null, wardrobeItems, null, condition, formality));
     }, [condition, wardrobeItems]);
 
     // US35-TSK02 - Displays a warm-layer recommendation
@@ -156,7 +156,8 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 cat,
                 wardrobeItems,
                 prevOutfit,
-                condition
+                condition,
+                formality
             );
 
             if (!replacementItem) {
@@ -186,6 +187,24 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                     onTemperatureChange={setCondition} 
                     userId={1}
                     onTemperatureCChange={setTemperatureC} />
+
+                <View style={styles.formalityContainer}>
+                    <Text style={styles.formalityLabel}>
+                        Formality
+                    </Text>
+
+                    <View style={styles.pickerContainer}>
+                        <Picker
+                        selectedValue={formality}
+                        onValueChange={(value) => setFormality(value)}
+                        style={styles.formalityPicker}
+                        >
+                        <Picker.Item label="Casual" value="Casual" />
+                        <Picker.Item label="Work" value="Work" />
+                        <Picker.Item label="Formal" value="Formal" />
+                        </Picker>
+                    </View>
+                </View>
 
                 <View style={styles.reccomended}>
                     {outfit?.Top && <ItemCard item={outfit.Top} replace={() => replaceItem('Top')} />}
@@ -223,6 +242,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                     items={outfitItemsList}
                     existingNames={existingNames}
                 />
+
                 {/* US35 TSK02 – Warm-layer recommendation dialog */}
                 <WarmLayerDialog
                     visible={showWarmLayerDialog}
@@ -368,7 +388,28 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
         textAlign: 'center',
-    }
+    },
+    formalityContainer: {
+        marginHorizontal: 16,
+        marginVertical: 12,
+    },
+    formalityLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+        marginBottom: 8,
+    },
+    pickerContainer: {
+        borderWidth: 1,
+        borderColor: '#DDDDDD',
+        borderRadius: 6,
+        overflow: 'hidden',
+        backgroundColor: '#FFFFFF',
+    },
+    formalityPicker: {
+        height: 45,
+        width: '100%',
+        color: '#333333',
+    },
 });
 
 export default Dashboard;
