@@ -4,6 +4,7 @@ import generateOutfit from "../GenerateOutfit";
 import { fetchWardrobeItems } from '../api/items';
 import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
 import {Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import { swapItem } from '../utils/swapItem';
 
 const NewOutfit = ({ onBack }) => {
 
@@ -24,13 +25,30 @@ const NewOutfit = ({ onBack }) => {
     }, []);
 
     //logic to replace just one item
+    // US28 - Swap an item with another from the same category
     const replaceItem = (cat) => {
-        let newOutfit = generateOutfit(1, tag, wardrobeItems, null, weather, occasion);
-        setOutfit((prevOutfit) => ({
-            ...prevOutfit,
-            [cat]: newOutfit[cat]
-        })); 
-        console.log('item replaced: ' + newOutfit[cat]);
+        setOutfit((prevOutfit) => {
+            if (!prevOutfit) {
+                return prevOutfit;
+            }
+    
+            const replacementItem = swapItem(
+                cat,
+                wardrobeItems,
+                prevOutfit,
+                weather,
+                occasion
+            );
+    
+            if (!replacementItem) {
+                return prevOutfit;
+            }
+    
+            return {
+                ...prevOutfit,
+                [cat]: replacementItem
+            };
+        }); 
     };
 
     useEffect(() => {
@@ -53,9 +71,8 @@ const NewOutfit = ({ onBack }) => {
         };
     }, []);
     
-    
     return (
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView contentContainerStyle={styles.container} testID="new-outfit-screen">
             <Pressable onPress={onBack} 
                 accessibilityRole="button"
                 accessibilityLabel="Back to saved outfits"

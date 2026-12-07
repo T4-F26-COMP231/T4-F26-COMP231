@@ -207,6 +207,60 @@ async function openDashboard(
     }
 }
 
+// Open the New Outfit screen from the Outfits tab
+async function openNewOutfit(
+    page,
+    context,
+    wardrobe = testWardrobe
+) {
+    await openDashboard(page, context, wardrobe);
+
+    await page.getByRole('tab', {
+        name: 'Outfits',
+        exact: true
+    }).click();
+
+    await page.getByText('New Outfit', {
+        exact: true
+    }).click();
+
+    const screen = page.getByTestId('new-outfit-screen');
+
+    await expect(screen).toBeVisible();
+
+    await expect(
+        screen.getByText('Back to outfits', {
+            exact: true
+        })
+    ).toBeVisible();
+
+    // Wait until the generated outfit has loaded
+    for (const category of CATEGORIES) {
+
+        await expect(
+            screen.getByTestId(`outfit-item-name-${category}`)
+        ).toHaveCount(1);
+
+        await expect(
+            screen.getByTestId(`swap-item-${category}`)
+        ).toHaveCount(1);
+    }
+
+    // Verify that all outfit items and swap buttons are visible
+    for (const category of CATEGORIES) {
+
+        await expect(
+            screen.getByTestId(`outfit-item-name-${category}`)
+        ).toBeVisible();
+
+        await expect(
+            screen.getByTestId(`swap-item-${category}`)
+        ).toBeVisible();
+    }
+
+    return screen;
+}
+
 // Retrieve the names of the currently displayed outfit
 async function getCurrentOutfit(page) {
 
@@ -501,6 +555,102 @@ test.describe('US28 - Swap Item Acceptance Tests', () => {
             await expect(
                 page.getByTestId('outfit-item-name-top')
             ).not.toHaveText('Black Rain Jacket');
+        }
+    });
+});
+
+// US28 - Acceptance tests for item swapping
+// on the New Outfit screen
+
+test.describe('US28 - Swap Item Acceptance Tests - New Outfit', () => {
+
+    test('displays swap buttons on the New Outfit screen',
+        async ({ page, context }) => {
+
+        const screen = await openNewOutfit(page, context);
+
+        for (const category of CATEGORIES) {
+            await expect(
+                screen.getByTestId(`swap-item-${category}`)
+            ).toBeVisible();
+        }
+    });
+
+    test('swaps a Top with another Top',
+        async ({ page, context }) => {
+
+        const screen = await openNewOutfit(page, context);
+
+        await verifySwap(screen, 'top', testWardrobe);
+    });
+
+    test('swaps a Bottom with another Bottom',
+        async ({ page, context }) => {
+
+        const screen = await openNewOutfit(page, context);
+
+        await verifySwap(screen, 'bottom', testWardrobe);
+    });
+
+    test('swaps Footwear with another Footwear item',
+        async ({ page, context }) => {
+
+        const screen = await openNewOutfit(page, context);
+
+        await verifySwap(screen, 'footwear', testWardrobe);
+    });
+
+    test('swaps an Accessory with another Accessory',
+        async ({ page, context }) => {
+
+        const screen = await openNewOutfit(page, context);
+
+        await verifySwap(screen, 'accessory', testWardrobe);
+    });
+
+    test('preserves the remaining outfit items after swapping',
+        async ({ page, context }) => {
+
+        const screen = await openNewOutfit(page, context);
+
+        const originalOutfit = await getCurrentOutfit(screen);
+
+        await screen.getByTestId('swap-item-top').click();
+
+        await expect(
+            screen.getByTestId('outfit-item-name-top')
+        ).not.toHaveText(originalOutfit.top);
+
+        for (const category of ['bottom', 'footwear', 'accessory']) {
+
+            await expect(
+                screen.getByTestId(`outfit-item-name-${category}`)
+            ).toHaveText(originalOutfit[category]);
+        }
+    });
+
+    test('retains the current item when no alternative exists',
+        async ({ page, context }) => {
+
+        const limitedWardrobe = testWardrobe.filter(item =>
+            item.category !== 'Top' || item.id === 101
+        );
+
+        const screen = await openNewOutfit(
+            page,
+            context,
+            limitedWardrobe
+        );
+
+        const originalOutfit = await getCurrentOutfit(screen);
+
+        await screen.getByTestId('swap-item-top').click();
+
+        for (const category of CATEGORIES) {
+
+            await expect(
+                screen.getByTestId(`outfit-item-name-${category}`)
+            ).toHaveText(originalOutfit[category]);
         }
     });
 });
