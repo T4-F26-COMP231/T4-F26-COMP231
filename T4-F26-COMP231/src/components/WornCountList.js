@@ -6,7 +6,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { fetchWearCounts } from '../api/usage';
+import { fetchWearCounts, fetchDaysSinceLastWorn } from '../api/usage';
 
 // TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
 // User 1 is Alex Morgan in the API's sample data.
@@ -15,6 +15,7 @@ const CURRENT_USER_ID = 1;
 const FILTER_OPTIONS = [
   { key: 'all', label: 'All items' },
   { key: 'most-worn', label: 'Most-worn (Top 10)' },
+  { key: '30-days', label: 'Not worn in 30 days or more' },
 ];
 
 /** "3 times", "1 time", "Never worn". */
@@ -53,11 +54,15 @@ export default function WornCountList({ userId = CURRENT_USER_ID, onBack }) {
   const load = useCallback(async () => {
     try {
       setError(null);
-      setRows(await fetchWearCounts({ userId }));
+      if (filter === '30-days') {
+            setRows(await fetchDaysSinceLastWorn({ userId }));
+        } else {
+            setRows(await fetchWearCounts({ userId }));
+        }
     } catch (err) {
       setError(err.message);
     }
-  }, [userId]);
+  }, [userId, filter]);
 
   useEffect(() => {
     load().finally(() => setLoading(false));
@@ -133,7 +138,7 @@ export default function WornCountList({ userId = CURRENT_USER_ID, onBack }) {
                     filter !== 'all' && styles.filterButtonTextActive,
                   ]}
                 >
-                  {filter === 'most-worn' ? 'Most-worn ▾' : 'Filter ▾'}
+                  {filter === 'most-worn' ? 'Most-worn ▾' : filter === '30-days' ? 'Not worn in 30 days or more ▾' : 'Filter ▾'}
                 </Text>
               </Pressable>
             </View>

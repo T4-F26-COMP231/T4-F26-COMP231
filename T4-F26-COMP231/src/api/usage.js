@@ -43,6 +43,27 @@ export async function fetchWearCounts({ userId, token } = {}) {
   return response.json();
 }
 
+export async function fetchDaysSinceLastWorn({ userId, token } = {}) {
+  if (!API_URL) {
+    return sampleWearCounts();
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_URL}/api/users/${userId}/usage/not-worn`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  } catch {
+    // Network failure (offline, API down): fetch's own message, e.g. "Failed to fetch", is unclear.
+    throw new Error('Could not reach MyCombo. Check your connection and try again.');
+  }
+  if (!response.ok) {
+    throw new Error(`Could not load days since last worn (HTTP ${response.status})`);
+  }
+
+  return response.json();
+}
+
 /** Same order as the API: least worn first, then by name, then by id. */
 export function sortByWearCount(rows) {
   return [...rows].sort(
