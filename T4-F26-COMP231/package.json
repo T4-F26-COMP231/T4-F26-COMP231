@@ -21,10 +21,11 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "test:e2e": "playwright test --grep-invert \"Weather Card Acceptance Tests|US28 - Swap Item Acceptance Tests|US36 - Rain and Snow Acceptance Tests\"",
+    "test:e2e": "playwright test --grep-invert \"Weather Card Acceptance Tests|US28 - Swap Item Acceptance Tests|US36 - Rain and Snow Acceptance Tests|US35 - Temperature Rule Acceptance Tests\"",
     "test:e2e:weather": "playwright test --config=e2e/config/playwright.weather.config.js",
-    "test:e2e:all": "npm run test:e2e && npm run test:e2e:weather && npm run test:e2e:swap && npm run test:e2e:rainsnow",
+    "test:e2e:all": "npm run test:e2e && npm run test:e2e:weather && npm run test:e2e:swap && npm run test:e2e:rainsnow && npm run test:e2e:temperature",
     "test:e2e:rainsnow": "playwright test --config=e2e/config/playwright.rainsnow.config.js",
+    "test:e2e:temperature": "playwright test --config=e2e/config/playwright.temperature.config.js",
     "test:colour": "playwright test --config=e2e/config/playwright.colour.config.js",
     "test:e2e:swap": "playwright test --config=e2e/config/playwright.swap.config.js",
     "lint": "expo lint"
