@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View, Image, Pressable, ScrollView, Animated, Modal } from "react-native";
 import Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
@@ -12,6 +12,7 @@ import { requiresWarmLayer } from '../utils/temperatureRules';
 import WarmLayerDialog from './WarmLayerDialog';
 import { swapItem } from '../utils/swapItem';
 import { withoutRestedItems } from '../api/rest';
+import { extractGroupedExistingTags } from '../utils/existingTags';
 
 const RECOMMENDED_ITEMS = [
     { id: 1, name: 'White Oxford Shirt', category: 'Top' },
@@ -89,6 +90,11 @@ const Dashboard = ({
         // US35 TSK02 – Recommend a warm layer when the temperature is below 5°C.
         setShowWarmLayerDialog(requiresWarmLayer(temperatureC));
     };
+
+    const groupedExistingTags = useMemo(
+        () => extractGroupedExistingTags(wardrobeItems),
+        [wardrobeItems]
+    );
 
     const outfitItemsList = outfit
         ? [outfit.Top, outfit.Bottom, outfit.Footwear, outfit.Accessory]
@@ -334,25 +340,64 @@ const Dashboard = ({
                         <View style={styles.modalContent} testID="dashboard-filter-menu">
                             <Text style={styles.modalTitle}>Filter by tag</Text>
 
-                            {TAG_FILTER_OPTIONS.map((option) => {
-                                const selected = selectedTagFilter === option.key;
-                                const testKey = option.key
-                                    ? option.key.toLowerCase().replace(/\s+/g, '-')
-                                    : 'all';
-                                return (
-                                    <Pressable
-                                        key={testKey}
-                                        style={({ pressed }) => [styles.filterOption, pressed && styles.filterButtonPressed]}
-                                        onPress={() => handleSelectTagFilter(option.key)}
-                                        accessibilityRole="button"
-                                        accessibilityState={{ selected }}
-                                        testID={`dashboard-filter-option-${testKey}`}
-                                    >
-                                        <Text style={styles.filterOptionText}>{option.label}</Text>
-                                        {selected ? <Text style={styles.checkmark}>✓</Text> : null}
-                                    </Pressable>
-                                );
-                            })}
+                            <ScrollView style={styles.modalList}>
+                                <Pressable
+                                    key="all"
+                                    style={({ pressed }) => [styles.filterOption, pressed && styles.filterButtonPressed]}
+                                    onPress={() => handleSelectTagFilter(null)}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ selected: selectedTagFilter === null }}
+                                    testID="dashboard-filter-option-all"
+                                >
+                                    <Text style={styles.filterOptionText}>All</Text>
+                                    {selectedTagFilter === null ? <Text style={styles.checkmark}>✓</Text> : null}
+                                </Pressable>
+
+                                <View style={styles.existingTagsSection}>
+                                    <Text style={styles.existingTagsLabel}>Formality</Text>
+                                    {TAG_FILTER_OPTIONS.slice(1).map((option) => {
+                                        const selected = selectedTagFilter === option.key;
+                                        const testKey = option.key.toLowerCase().replace(/\s+/g, '-');
+                                        return (
+                                            <Pressable
+                                                key={testKey}
+                                                style={({ pressed }) => [styles.filterOption, pressed && styles.filterButtonPressed]}
+                                                onPress={() => handleSelectTagFilter(option.key)}
+                                                accessibilityRole="button"
+                                                accessibilityState={{ selected }}
+                                                testID={`dashboard-filter-option-${testKey}`}
+                                            >
+                                                <Text style={styles.filterOptionText}>{option.label}</Text>
+                                                {selected ? <Text style={styles.checkmark}>✓</Text> : null}
+                                            </Pressable>
+                                        );
+                                    })}
+                                </View>
+
+                                {/* US42 TSK02 – Grouped wardrobe tags (selection wired in TSK03) */}
+                                {groupedExistingTags.map((group) => (
+                                    <View key={group.key} style={styles.existingTagsSection} testID={`dashboard-tag-group-${group.key}`}>
+                                        <Text style={styles.existingTagsLabel}>{group.label}</Text>
+                                        <View style={styles.tagChipsRow}>
+                                            {group.tags.map((tag) => {
+                                                const testKey = tag.toLowerCase().replace(/\s+/g, '-');
+                                                return (
+                                                    <Pressable
+                                                        key={testKey}
+                                                        style={({ pressed }) => [styles.tagChip, pressed && styles.filterButtonPressed]}
+                                                        onPress={() => {}}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel={tag}
+                                                        testID={`dashboard-existing-tag-${testKey}`}
+                                                    >
+                                                        <Text style={styles.tagChipText}>{tag}</Text>
+                                                    </Pressable>
+                                                );
+                                            })}
+                                        </View>
+                                    </View>
+                                ))}
+                            </ScrollView>
                         </View>
                     </View>
                 </Modal>
@@ -542,17 +587,23 @@ const styles = StyleSheet.create({
     modalContent: {
         backgroundColor: '#FFFFFF',
         borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#DDDDDD',
         padding: 20,
+        maxHeight: '78%',
+    },
+    modalList: {
+        flexGrow: 0,
     },
     modalTitle: {
         fontSize: 17,
         fontWeight: '700',
-        marginBottom: 12,
+        marginBottom: 8,
         color: '#222222',
     },
     filterOption: {
         minHeight: 44,
-        paddingVertical: 14,
+        paddingVertical: 12,
         borderBottomWidth: 1,
         borderBottomColor: '#EEEEEE',
         flexDirection: 'row',
@@ -562,6 +613,38 @@ const styles = StyleSheet.create({
     filterOptionText: {
         fontSize: 15,
         color: '#333333',
+    },
+    existingTagsSection: {
+        marginTop: 14,
+    },
+    existingTagsLabel: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#666666',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+        marginBottom: 8,
+    },
+    tagChipsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    tagChip: {
+        minHeight: 44,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#363636',
+        backgroundColor: '#FFFFFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    tagChipText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#363636',
     },
     checkmark: {
         fontSize: 17,
