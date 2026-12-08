@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { StyleSheet, Text, View, Image, Pressable, ScrollView, Animated } from "react-native";
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { StyleSheet, Text, View, Image, Pressable, ScrollView, Animated, Modal } from "react-native";
 import Logo from '../../assets/MyComboLogo.png';
 import ItemCard from './ItemCard';
 import WardrobeSummary from './WardrobeSummary';
@@ -11,7 +11,8 @@ import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
 import { requiresWarmLayer } from '../utils/temperatureRules';
 import WarmLayerDialog from './WarmLayerDialog';
 import { swapItem } from '../utils/swapItem';
-import { Picker } from '@react-native-picker/picker';
+import { withoutRestedItems } from '../api/rest';
+import { extractGroupedExistingTags } from '../utils/existingTags';
 
 const RECOMMENDED_ITEMS = [
     { id: 1, name: 'White Oxford Shirt', category: 'Top' },
@@ -20,26 +21,80 @@ const RECOMMENDED_ITEMS = [
     { id: 7, name: 'Brown Leather Belt', category: 'Accessory' },
 ];
 
-const Dashboard = ({ onNavigate, onSaveOutfit }) => {
+// US42 TSK01 – Default filter options (TSK02 will grab existing tags dynamically)
+const TAG_FILTER_OPTIONS = [
+    { key: null, label: 'All' },
+    { key: 'Casual', label: 'Casual' },
+    { key: 'Work', label: 'Work (Business casual)' },
+    { key: 'Formal', label: 'Formal' },
+];
+
+const OUTFIT_CATEGORIES = ['Top', 'Bottom', 'Footwear', 'Accessory'];
+
+const Dashboard = ({
+    onNavigate,
+    onSaveOutfit,
+    savedOutfit = null,
+    onOutfitChange,
+    savedTagFilter = null,
+    onTagFilterChange,
+    savedCondition = null,
+    onConditionChange,
+}) => {
     const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
     const [existingNames, setExistingNames] = useState([]);
     const [toastMessage, setToastMessage] = useState(null);
     const [wardrobeItems, setWardrobeItems] = useState(null);
-    const [condition, setCondition] = useState(null);
-    const [outfit, setOutfit] = useState(null);
+    const [condition, setConditionState] = useState(savedCondition);
+    const [outfit, setOutfitState] = useState(savedOutfit);
     const [temperatureC, setTemperatureC] = useState(null);
     const [showWarmLayerDialog, setShowWarmLayerDialog] = useState(false);
-    //const [outfit, setOutfit] = useState(() => generateOutfit(1, null, null, null, condition));
     const toastTimeoutRef = useRef(null);
     const toastOpacity = useRef(new Animated.Value(0)).current;
-    const [formality, setFormality] = useState('casual');
+    const [selectedTagFilter, setSelectedTagFilterState] = useState(savedTagFilter);
+    const [showTagFilterMenu, setShowTagFilterMenu] = useState(false);
+
+    const outfitRef = useRef(savedOutfit);
+    const selectedTagFilterRef = useRef(savedTagFilter);
+    const conditionRef = useRef(savedCondition);
+    const appliedConditionRef = useRef(savedOutfit ? savedCondition : null);
+
+    const setOutfit = (nextOrUpdater) => {
+        setOutfitState((prev) => {
+            const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : nextOrUpdater;
+            outfitRef.current = next;
+            onOutfitChange?.(next);
+            return next;
+        });
+    };
+
+    const setCondition = (nextCondition) => {
+        conditionRef.current = nextCondition;
+        setConditionState(nextCondition);
+        onConditionChange?.(nextCondition);
+    };
+
+    // US42 / US25 – Applying a tag immediately replaces today's outfit using that filter.
+    const handleSelectTagFilter = (nextTag) => {
+        selectedTagFilterRef.current = nextTag;
+        setSelectedTagFilterState(nextTag);
+        onTagFilterChange?.(nextTag);
+        setShowTagFilterMenu(false);
+        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition, nextTag));
+        setShowWarmLayerDialog(requiresWarmLayer(temperatureC));
+    };
 
     const handleReplaceSuggestion = () => {
-        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition, formality));
+        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition, selectedTagFilter));
 
         // US35 TSK02 – Recommend a warm layer when the temperature is below 5°C.
         setShowWarmLayerDialog(requiresWarmLayer(temperatureC));
     };
+
+    const groupedExistingTags = useMemo(
+        () => extractGroupedExistingTags(wardrobeItems),
+        [wardrobeItems]
+    );
 
     const outfitItemsList = outfit
         ? [outfit.Top, outfit.Bottom, outfit.Footwear, outfit.Accessory]
@@ -54,13 +109,25 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
 
     useEffect(() => {
         let active = true;
+        const applyLoadedWardrobe = (items) => {
+            setWardrobeItems(items);
+
+            const activeIds = new Set(withoutRestedItems(items).map((item) => item.id));
+            const kept = outfitRef.current;
+            const keptValid = kept
+                && OUTFIT_CATEGORIES.some((cat) => kept[cat])
+                && OUTFIT_CATEGORIES.every((cat) => !kept[cat] || activeIds.has(kept[cat].id));
+
+            if (!keptValid) {
+                appliedConditionRef.current = conditionRef.current;
+                setOutfit(generateOutfit(1, null, items, null, conditionRef.current, selectedTagFilterRef.current));
+            }
+        };
+
         fetchWardrobeItems(1)
             .then((res) => {
                 if (active && res?.success && Array.isArray(res.data)) {
-                    setWardrobeItems(res.data);
-                    if (process.env.EXPO_PUBLIC_API_URL) {
-                        setOutfit(generateOutfit(1, null, res.data, null, condition, formality));
-                    }
+                    applyLoadedWardrobe(res.data);
                 }
             })
             .catch(() => {});
@@ -73,9 +140,10 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
     }, []);
 
     useEffect(() => {
-        //console.log('Dashboard condition:', condition);
-        if (condition === null) return;
-        setOutfit(generateOutfit(1, null, wardrobeItems, null, condition, formality));
+        if (condition === null || !wardrobeItems) return;
+        if (outfitRef.current && condition === appliedConditionRef.current) return;
+        appliedConditionRef.current = condition;
+        setOutfit(generateOutfit(1, null, wardrobeItems, null, condition, selectedTagFilterRef.current));
     }, [condition, wardrobeItems]);
 
     // US35-TSK02 - Displays a warm-layer recommendation
@@ -157,7 +225,7 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 wardrobeItems,
                 prevOutfit,
                 condition,
-                formality
+                selectedTagFilter
             );
 
             if (!replacementItem) {
@@ -180,31 +248,13 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 </View>
                 <View style={styles.greeting}>
                     <Text>Goog morning, Alex</Text>
-                    <Text>Today's recommendation - Work</Text>                
+                    <Text>Today's recommendation - Work</Text>
                 </View>
 
                 <WeatherCard 
                     onTemperatureChange={setCondition} 
                     userId={1}
                     onTemperatureCChange={setTemperatureC} />
-
-                <View style={styles.formalityContainer}>
-                    <Text style={styles.formalityLabel}>
-                        Formality
-                    </Text>
-
-                    <View style={styles.pickerContainer}>
-                        <Picker
-                        selectedValue={formality}
-                        onValueChange={(value) => setFormality(value)}
-                        style={styles.formalityPicker}
-                        >
-                        <Picker.Item label="Casual" value="Casual" />
-                        <Picker.Item label="Work" value="Work" />
-                        <Picker.Item label="Formal" value="Formal" />
-                        </Picker>
-                    </View>
-                </View>
 
                 <View style={styles.reccomended}>
                     {outfit?.Top && <ItemCard item={outfit.Top} replace={() => replaceItem('Top')} />}
@@ -214,22 +264,44 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                 </View>
                 <View style={styles.buttonsContainer}>
                     <Pressable
-                        style={styles.button}
+                        style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
                         onPress={() => setIsSaveDialogOpen(true)}
                         accessibilityRole="button"
                         accessibilityLabel="Save today's outfit"
                     >
                         <Text style={styles.buttonText}>Save today's outfit</Text>
                     </Pressable>
-                    <Pressable
-                        style={styles.cancelButton}
-                        onPress={handleReplaceSuggestion}
-                        accessibilityRole="button"
-                        accessibilityLabel="Replace Suggestion"
-                        testID="replace-outfit-button"
-                    >
-                        <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
-                    </Pressable>
+                    <View style={styles.secondaryButtonsRow}>
+                        <Pressable
+                            style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelButtonPressed]}
+                            onPress={handleReplaceSuggestion}
+                            accessibilityRole="button"
+                            accessibilityLabel="Replace Suggestion"
+                            testID="replace-outfit-button"
+                        >
+                            <Text style={styles.cancelButtonText}>Replace Suggestion</Text>
+                        </Pressable>
+                        <Pressable
+                            style={({ pressed }) => [
+                                styles.filterButton,
+                                selectedTagFilter && styles.filterButtonActive,
+                                pressed && (selectedTagFilter ? styles.buttonPressed : styles.cancelButtonPressed),
+                            ]}
+                            onPress={() => setShowTagFilterMenu(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Filter today's outfit${selectedTagFilter ? `: ${selectedTagFilter}` : ''}`}
+                            testID="dashboard-filter-button"
+                        >
+                            <Text
+                                style={[
+                                    styles.filterButtonText,
+                                    selectedTagFilter && styles.filterButtonTextActive,
+                                ]}
+                            >
+                                {selectedTagFilter ? `${selectedTagFilter} ▾` : 'Filter ▾'}
+                            </Text>
+                        </Pressable>
+                    </View>
                 </View>
                 {/* US02 TSK02 – wardrobe summary and account shortcut */}
                 <WardrobeSummary onNavigate={onNavigate} />
@@ -249,6 +321,86 @@ const Dashboard = ({ onNavigate, onSaveOutfit }) => {
                     temperatureC={temperatureC}
                     onClose={() => setShowWarmLayerDialog(false)}
                 />
+
+                {/* US42 TSK01 – Tag filter menu */}
+                <Modal
+                    visible={showTagFilterMenu}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setShowTagFilterMenu(false)}
+                >
+                    <View style={styles.modalOverlay}>
+                        <Pressable
+                            style={StyleSheet.absoluteFill}
+                            onPress={() => setShowTagFilterMenu(false)}
+                            accessibilityRole="button"
+                            accessibilityLabel="Close filter menu"
+                        />
+
+                        <View style={styles.modalContent} testID="dashboard-filter-menu">
+                            <Text style={styles.modalTitle}>Filter by tag</Text>
+
+                            <ScrollView style={styles.modalList}>
+                                <Pressable
+                                    key="all"
+                                    style={({ pressed }) => [styles.filterOption, pressed && styles.filterButtonPressed]}
+                                    onPress={() => handleSelectTagFilter(null)}
+                                    accessibilityRole="button"
+                                    accessibilityState={{ selected: selectedTagFilter === null }}
+                                    testID="dashboard-filter-option-all"
+                                >
+                                    <Text style={styles.filterOptionText}>All</Text>
+                                    {selectedTagFilter === null ? <Text style={styles.checkmark}>✓</Text> : null}
+                                </Pressable>
+
+                                <View style={styles.existingTagsSection}>
+                                    <Text style={styles.existingTagsLabel}>Formality</Text>
+                                    {TAG_FILTER_OPTIONS.slice(1).map((option) => {
+                                        const selected = selectedTagFilter === option.key;
+                                        const testKey = option.key.toLowerCase().replace(/\s+/g, '-');
+                                        return (
+                                            <Pressable
+                                                key={testKey}
+                                                style={({ pressed }) => [styles.filterOption, pressed && styles.filterButtonPressed]}
+                                                onPress={() => handleSelectTagFilter(option.key)}
+                                                accessibilityRole="button"
+                                                accessibilityState={{ selected }}
+                                                testID={`dashboard-filter-option-${testKey}`}
+                                            >
+                                                <Text style={styles.filterOptionText}>{option.label}</Text>
+                                                {selected ? <Text style={styles.checkmark}>✓</Text> : null}
+                                            </Pressable>
+                                        );
+                                    })}
+                                </View>
+
+                                {/* US42 TSK02 – Grouped wardrobe tags (selection wired in TSK03) */}
+                                {groupedExistingTags.map((group) => (
+                                    <View key={group.key} style={styles.existingTagsSection} testID={`dashboard-tag-group-${group.key}`}>
+                                        <Text style={styles.existingTagsLabel}>{group.label}</Text>
+                                        <View style={styles.tagChipsRow}>
+                                            {group.tags.map((tag) => {
+                                                const testKey = tag.toLowerCase().replace(/\s+/g, '-');
+                                                return (
+                                                    <Pressable
+                                                        key={testKey}
+                                                        style={({ pressed }) => [styles.tagChip, pressed && styles.filterButtonPressed]}
+                                                        onPress={() => {}}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel={tag}
+                                                        testID={`dashboard-existing-tag-${testKey}`}
+                                                    >
+                                                        <Text style={styles.tagChipText}>{tag}</Text>
+                                                    </Pressable>
+                                                );
+                                            })}
+                                        </View>
+                                    </View>
+                                ))}
+                            </ScrollView>
+                        </View>
+                    </View>
+                </Modal>
             </ScrollView>
 
             {/* Bottom Popup Toast for Outfit Saved (same style as wardrobe upload) */}
@@ -280,9 +432,9 @@ const styles = StyleSheet.create({
     },
     greeting: {
         width: '95%',
-        margin: 'auto',
+        alignSelf: 'center',
         marginTop: 8,
-        marginBottom: 8
+        marginBottom: 8,
     },
     header: {
         height: 65,
@@ -298,9 +450,10 @@ const styles = StyleSheet.create({
         width: 70
     },
     reccomended: {
-        flex: 1,
-        flexDirection: 'column',
-        alignItems: 'center'
+        width: '90%',
+        alignSelf: 'center',
+        marginTop: 12,
+        gap: 8,
     },
     itemCardContainer: {
         width: '100%',
@@ -308,41 +461,67 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         flexDirection: 'row',
     },
-    button: {
-        flexDirection: 'row',
-        gap: 12,
-        marginTop: 15,
-        backgroundColor: '#363636',
+    buttonsContainer: {
         width: '90%',
-        height: 65,
+        alignSelf: 'center',
+        marginTop: 12,
+        marginBottom: 8,
+        gap: 10,
+        alignItems: 'stretch',
+    },
+    secondaryButtonsRow: {
+        flexDirection: 'row',
+        width: '100%',
+        gap: 10,
+    },
+    button: {
+        width: '100%',
+        minHeight: 52,
+        backgroundColor: '#363636',
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 6,
-        padding: 8
+        borderRadius: 8,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+    },
+    buttonPressed: {
+        opacity: 0.85,
     },
     cancelButton: {
-        flexDirection: 'row',
-        gap: 12,
-        marginTop: 15,
+        flex: 1.4,
+        minHeight: 48,
         backgroundColor: '#FFFFFF',
-        width: '90%',
-        height: 65,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 6,
+        borderRadius: 8,
         borderColor: '#363636',
         borderWidth: 1,
-        padding: 8
+        paddingHorizontal: 12,
+        paddingVertical: 10,
     },
     cancelButtonPressed: {
         backgroundColor: '#F2F4F7',
     },
+    filterButton: {
+        flex: 1,
+        minHeight: 48,
+        backgroundColor: '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 8,
+        borderColor: '#363636',
+        borderWidth: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+    },
+    filterButtonActive: {
+        backgroundColor: '#363636',
+    },
+    filterButtonPressed: {
+        opacity: 0.7,
+    },
     buttonDisabled: {
         opacity: 0.6,
-    },
-    buttonsContainer: {
-        flexDirection: 'column',
-        alignItems: 'center'
     },
     buttonText: {
         fontSize: 14,
@@ -352,7 +531,17 @@ const styles = StyleSheet.create({
     cancelButtonText: {
         fontSize: 14,
         fontWeight: 'bold',
-        color: '#363636'
+        color: '#363636',
+        textAlign: 'center',
+    },
+    filterButtonText: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#363636',
+        textAlign: 'center',
+    },
+    filterButtonTextActive: {
+        color: '#FFFFFF',
     },
     bottomToastContainer: {
         position: 'absolute',
@@ -389,26 +578,78 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         textAlign: 'center',
     },
-    formalityContainer: {
-        marginHorizontal: 16,
-        marginVertical: 12,
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.45)',
+        justifyContent: 'center',
+        paddingHorizontal: 30,
     },
-    formalityLabel: {
-        fontSize: 14,
-        fontWeight: '600',
-        marginBottom: 8,
-    },
-    pickerContainer: {
+    modalContent: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 8,
         borderWidth: 1,
         borderColor: '#DDDDDD',
-        borderRadius: 6,
-        overflow: 'hidden',
-        backgroundColor: '#FFFFFF',
+        padding: 20,
+        maxHeight: '78%',
     },
-    formalityPicker: {
-        height: 45,
-        width: '100%',
+    modalList: {
+        flexGrow: 0,
+    },
+    modalTitle: {
+        fontSize: 17,
+        fontWeight: '700',
+        marginBottom: 8,
+        color: '#222222',
+    },
+    filterOption: {
+        minHeight: 44,
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: '#EEEEEE',
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    filterOptionText: {
+        fontSize: 15,
         color: '#333333',
+    },
+    existingTagsSection: {
+        marginTop: 14,
+    },
+    existingTagsLabel: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#666666',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+        marginBottom: 8,
+    },
+    tagChipsRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    tagChip: {
+        minHeight: 44,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#363636',
+        backgroundColor: '#FFFFFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    tagChipText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#363636',
+    },
+    checkmark: {
+        fontSize: 17,
+        color: '#222222',
+        fontWeight: '700',
     },
 });
 

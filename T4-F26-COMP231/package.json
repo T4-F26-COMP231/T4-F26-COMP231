@@ -28,6 +28,7 @@
     "test:e2e:temperature": "playwright test --config=e2e/config/playwright.temperature.config.js",
     "test:colour": "playwright test --config=e2e/config/playwright.colour.config.js",
     "test:e2e:swap": "playwright test --config=e2e/config/playwright.swap.config.js",
+    "test:formal-occasion": "playwright test --config=e2e/config/playwright.formal-occasion.config.js",
     "lint": "expo lint"
   },
   "private": true,

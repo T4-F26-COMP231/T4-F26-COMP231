@@ -29,14 +29,27 @@ const SCREENS = {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
+  const [homeOutfit, setHomeOutfit] = useState(null);
+  const [homeTagFilter, setHomeTagFilter] = useState(null);
+  const [homeCondition, setHomeCondition] = useState(null);
   const ActiveScreen = SCREENS[activeTab] ?? UserDirectory;
+  const screenProps = activeTab === 'home'
+    ? {
+        savedOutfit: homeOutfit,
+        onOutfitChange: setHomeOutfit,
+        savedTagFilter: homeTagFilter,
+        onTagFilterChange: setHomeTagFilter,
+        savedCondition: homeCondition,
+        onConditionChange: setHomeCondition,
+      }
+    : {};
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
 
         <View style={styles.content}>
-          <ActiveScreen onNavigate={setActiveTab} />
+          <ActiveScreen onNavigate={setActiveTab} {...screenProps} />
         </View>
 
         <View style={styles.navigationContainer}>
