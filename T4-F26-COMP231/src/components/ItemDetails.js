@@ -33,6 +33,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Logo from '../../assets/MyComboLogo.png';
 import { COLOURS, DEFAULT_COLOUR } from '../constants/colours';
 import { FORMALITIES, DEFAULT_FORMALITY, formalityLabel, normalizeFormality } from '../constants/formalities';
+import { filterItemsByFit } from '../utils/fitFilter';
 
 // TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
 // User 1 is Alex Morgan in the API's sample data.
@@ -110,6 +111,8 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   // Bumped when an item is unhidden, so the wardrobe list shows it again.
   const [, setRestsVersion] = useState(0);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState(null);
+  // US67 - TSK02 - Filter wardrobe items by fit
+  const [selectedFitFilter, setSelectedFitFilter] = useState(null);
   const [collapsedSections, setCollapsedSections] = useState([]);
   const [deleteToastMessage, setDeleteToastMessage] = useState(null);
 
@@ -548,6 +551,9 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
     }
   };
 
+  // US67 - TSK02: Retrieve wardrobe items matching the selected fit
+  const filteredItems = filterItemsByFit(itemsList,selectedFitFilter);
+
   return (
     <View style={styles.container}>
       {/* Top Error Message Popup */}
@@ -608,7 +614,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
           {/* Category breakdown summary bar matching home dashboard */}
           <View style={styles.categoriesSummaryRow}>
             {SECTIONS.map((section) => {
-              const count = itemsList.filter(
+              const count = filteredItems.filter(
                 (i) => (i.category || '').toLowerCase() === section.key.toLowerCase()
               ).length;
               const isSelected = selectedCategoryFilter === section.key;
@@ -657,17 +663,23 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
           >
-            {itemsList.length === 0 ? (
+            {filteredItems.length === 0 ||
+              (selectedCategoryFilter && !filteredItems.some((i) =>
+                (i.category || '').toLowerCase() === selectedCategoryFilter.toLowerCase())) ? (
               <View style={styles.emptyContainer}>
-                <Text style={styles.emptyTitle}>Your wardrobe is empty</Text>
-                <Text style={styles.emptyHint}>Tap "+ Add item" to add your first clothing item.</Text>
+                <Text style={styles.emptyTitle}>
+                  {itemsList.length === 0 ? 'Your wardrobe is empty' : 'No matching items'}
+                </Text>
+                <Text style={styles.emptyHint}>
+                  {itemsList.length === 0 ? 'Tap "+ Add item" to add you first clothing item.' : 'Try selecting a different fit or category.'}
+                </Text>
               </View>
             ) : (
               (selectedCategoryFilter
                 ? SECTIONS.filter((s) => s.key === selectedCategoryFilter)
                 : SECTIONS
               ).map((section) => {
-                const sectionItems = itemsList.filter(
+                const sectionItems = filteredItems.filter(
                   (i) => (i.category || '').toLowerCase() === section.key.toLowerCase()
                 );
                 if (sectionItems.length === 0) return null;
