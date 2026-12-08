@@ -108,4 +108,45 @@ public class UsageController(AppDbContext db, TimeProvider clock) : ControllerBa
 
         return Ok(notWorn);
     }
+
+    /// <summary>
+    /// Registers a new wear log entry for a clothing item.
+    /// US43 - Mark as worn. TSK01: the Mark as worn button. TSK02: marking each item in the outfit as worn,
+    /// updating the wear count and last worn date for each item.
+    /// </summary>
+    [HttpPost("mark-worn/{itemId:int}")]
+    public async Task<ActionResult> MarkAsWorn(
+        int userId,
+        int itemId,
+        [FromQuery] DateOnly? wornOn,
+        CancellationToken ct)
+    {
+        var exists = await db.ClothingItems
+            .AnyAsync(i =>
+                i.Id == itemId &&
+                i.UserId == userId, ct);
+
+        if (!exists)
+        {
+            return NotFound("Item not found.");
+        }
+
+        var date = wornOn
+            ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+
+        db.WearLog.Add(new()
+        {
+            UserId = userId,
+            ClothingItemId = itemId,
+            WornOn = date
+        });
+
+        await db.SaveChangesAsync(ct);
+
+        return Ok(new
+        {
+            ItemId = itemId,
+            WornOn = date
+        });
+    }
 }
