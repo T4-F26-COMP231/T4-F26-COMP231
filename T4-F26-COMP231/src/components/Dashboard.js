@@ -59,12 +59,10 @@ const Dashboard = ({
     const appliedConditionRef = useRef(savedOutfit ? savedCondition : null);
 
     const setOutfit = (nextOrUpdater) => {
-        setOutfitState((prev) => {
-            const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : nextOrUpdater;
-            outfitRef.current = next;
-            onOutfitChange?.(next);
-            return next;
-        });
+        const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(outfitRef.current) : nextOrUpdater;
+        outfitRef.current = next;
+        setOutfitState(next);
+        onOutfitChange?.(next);
     };
 
     const setCondition = (nextCondition) => {
