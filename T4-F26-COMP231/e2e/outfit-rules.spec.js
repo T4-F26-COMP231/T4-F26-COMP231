@@ -95,7 +95,7 @@ test.describe('US21 / TSK04 - Outfit Rules Unit Tests', () => {
     }
   });
 
-  test('cycles through items per category and avoids repeating currentOutfit on wrap', () => {
+  test('excludes already-shown session outfits and avoids repeating currentOutfit on wrap', () => {
     const wardrobe = [
       { id: 21, name: 'Top A', category: 'Top', colour: 'White' },
       { id: 22, name: 'Top B', category: 'Top', colour: 'Black' },
@@ -104,22 +104,25 @@ test.describe('US21 / TSK04 - Outfit Rules Unit Tests', () => {
       { id: 25, name: 'Shoes B', category: 'Footwear', colour: 'Black' },
     ];
 
+    const keyOf = (o) => `${o.Top.id}|${o.Bottom.id}|${o.Footwear.id}`;
     const first = generateOutfit(1, null, wardrobe, null);
     const second = generateOutfit(1, null, wardrobe, first);
     const third = generateOutfit(1, null, wardrobe, second);
+    const fourth = generateOutfit(1, null, wardrobe, third);
+    const fifth = generateOutfit(1, null, wardrobe, fourth);
 
-    // Two distinct tops and footwear items are shown before wrapping.
+    // Two distinct tops and footwear items are shown before pairing remaining combinations.
     expect(second.Top.id).not.toBe(first.Top.id);
     expect(second.Footwear.id).not.toBe(first.Footwear.id);
 
     // Single-item category stays populated cleanly on every generation.
-    expect(first.Bottom.id).toBe(23);
-    expect(second.Bottom.id).toBe(23);
-    expect(third.Bottom.id).toBe(23);
+    for (const outfit of [first, second, third, fourth, fifth]) {
+      expect(outfit.Bottom.id).toBe(23);
+    }
 
-    // Wrapping excludes the item currently shown in currentOutfit.
-    expect(third.Top.id).not.toBe(second.Top.id);
-    expect(third.Footwear.id).not.toBe(second.Footwear.id);
+    // All 4 combinations (2 x 1 x 2) are unique before wrapping, and wrapping excludes currentOutfit.
+    expect(new Set([first, second, third, fourth].map(keyOf)).size).toBe(4);
+    expect(keyOf(fifth)).not.toBe(keyOf(fourth));
   });
 
   test('prefers compatible colours and falls back instead of dropping a category when incompatible', () => {
