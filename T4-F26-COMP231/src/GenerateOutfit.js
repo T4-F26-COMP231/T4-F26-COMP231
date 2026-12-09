@@ -6,7 +6,8 @@ import { withoutRestedItems } from './api/rest';
 import { normalizeFormality } from './constants/formalities';
 import { formalityForOccasion } from './constants/occasions';
 
-// Tracking of shown item IDs per category to cycle through wardrobe items
+// Tracking of shown outfits and item IDs in the session to avoid repeating combinations
+const shownOutfitKeys = new Set();
 const shownIdsByCategory = {
     top: new Set(),
     bottom: new Set(),
@@ -14,7 +15,15 @@ const shownIdsByCategory = {
     accessory: new Set(),
 };
 
+const OUTFIT_CATEGORIES = ['Top', 'Bottom', 'Footwear', 'Accessory'];
+
+const getOutfitKey = (outfit) => {
+    if (!outfit) return null;
+    return OUTFIT_CATEGORIES.map((cat) => outfit[cat]?.id ?? 'none').join('|');
+};
+
 export const resetOutfitCycle = () => {
+    shownOutfitKeys.clear();
     shownIdsByCategory.top.clear();
     shownIdsByCategory.bottom.clear();
     shownIdsByCategory.footwear.clear();
@@ -49,47 +58,41 @@ const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null
             && (!occasionFormality || normalizeFormality(i.formality) === occasionFormality));
     };
 
-    const pickFromCandidates = (catKey, candidates) => {
-        if (candidates.length === 0) {
-            return null;
-        }
-        if (candidates.length === 1) {
-            return candidates[0];
+    const orderCandidates = (catKey, candidates) => {
+        if (candidates.length <= 1) {
+            return candidates;
         }
 
         const cat = catKey.toLowerCase();
-        if (!shownIdsByCategory[cat]) {
-            shownIdsByCategory[cat] = new Set();
-        }
-        const shown = shownIdsByCategory[cat];
+        const shown = shownIdsByCategory[cat] || new Set();
+        const currentId = currentOutfit ? currentOutfit[catKey]?.id : null;
 
-        // Items in this category that haven't been shown yet in this cycle
-        let unshown = candidates.filter((i) => !shown.has(i.id));
+        const unshown = [];
+        const previouslyShown = [];
+        let currentItem = null;
 
-        // If all items have been shown, reset the cycle and exclude the currently displayed item
-        if (unshown.length === 0) {
-            shown.clear();
-            const currentId = currentOutfit ? currentOutfit[catKey]?.id : null;
-            unshown = candidates.filter((i) => i.id !== currentId);
-            if (unshown.length === 0) {
-                unshown = candidates;
+        for (const item of candidates) {
+            if (!shown.has(item.id)) {
+                unshown.push(item);
+            } else if (item.id === currentId) {
+                currentItem = item;
+            } else {
+                previouslyShown.push(item);
             }
         }
 
-        const chosen = unshown[0];
-        shown.add(chosen.id);
-        return chosen;
+        return currentItem ? [...unshown, ...previouslyShown, currentItem] : [...unshown, ...previouslyShown];
     };
 
-    const pickNextForCategory = (catKey, categoryItems, selectedItems = []) => {
+    const candidatesForCategory = (catKey, categoryItems, selectedItems = []) => {
         if (categoryItems.length === 0) {
-            return null;
+            return [null];
         }
 
         // US22 - Prefer colour-compatible items; fall back to available items instead of dropping the category
         const compatible = categoryItems.filter((item) => isCompatibleWithSelected(item, selectedItems));
-        const candidates = compatible.length > 0 ? compatible : categoryItems;
-        return pickFromCandidates(catKey, candidates);
+        const pool = compatible.length > 0 ? compatible : categoryItems;
+        return orderCandidates(catKey, pool);
     };
 
     const tops = itemsByCategory('Top');
@@ -103,18 +106,63 @@ const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null
         const hasFootwear = footwears.length === 0 || footwears.some((f) => isCompatibleWithSelected(f, [t]));
         return hasBottom && hasFootwear;
     });
+    const nonViableTops = tops.filter((t) => !viableTops.includes(t));
+    const orderedTops = [
+        ...orderCandidates('Top', viableTops),
+        ...orderCandidates('Top', nonViableTops),
+    ];
+    const topCandidates = orderedTops.length > 0 ? orderedTops : [null];
 
-    const top = pickNextForCategory('Top', viableTops.length > 0 ? viableTops : tops);
-    const bottom = pickNextForCategory('Bottom', bottoms, [top]);
-    const footwear = pickNextForCategory('Footwear', footwears, [top, bottom]);
-    const accessory = pickNextForCategory('Accessory', accessories, [top, bottom, footwear]);
-
-    const outfit = {
-        Top: top,
-        Bottom: bottom,
-        Footwear: footwear,
-        Accessory: accessory,
+    const findUnseenOutfit = (excludedKeys) => {
+        for (const top of topCandidates) {
+            for (const bottom of candidatesForCategory('Bottom', bottoms, [top])) {
+                for (const footwear of candidatesForCategory('Footwear', footwears, [top, bottom])) {
+                    for (const accessory of candidatesForCategory('Accessory', accessories, [top, bottom, footwear])) {
+                        const candidate = { Top: top, Bottom: bottom, Footwear: footwear, Accessory: accessory };
+                        if (!excludedKeys.has(getOutfitKey(candidate))) {
+                            return candidate;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
     };
+
+    const currentKey = getOutfitKey(currentOutfit);
+    if (currentKey) {
+        shownOutfitKeys.add(currentKey);
+    }
+
+    let outfit = findUnseenOutfit(shownOutfitKeys);
+
+    // US27 TSK02 - Reset the session history only after every valid combination has been shown.
+    if (!outfit) {
+        resetOutfitCycle();
+        if (currentKey) {
+            outfit = findUnseenOutfit(new Set([currentKey]));
+        }
+        if (!outfit) {
+            outfit = findUnseenOutfit(new Set());
+        }
+    }
+
+    const chosenKey = getOutfitKey(outfit);
+    if (chosenKey) {
+        shownOutfitKeys.add(chosenKey);
+    }
+
+    for (const catKey of OUTFIT_CATEGORIES) {
+        const item = outfit[catKey];
+        if (!item) continue;
+        const cat = catKey.toLowerCase();
+        const pool = catKey === 'Top' ? tops : catKey === 'Bottom' ? bottoms : catKey === 'Footwear' ? footwears : accessories;
+        shownIdsByCategory[cat].add(item.id);
+        if (pool.length > 1 && pool.every((p) => shownIdsByCategory[cat].has(p.id))) {
+            shownIdsByCategory[cat].clear();
+            shownIdsByCategory[cat].add(item.id);
+        }
+    }
 
     return outfit;
 };

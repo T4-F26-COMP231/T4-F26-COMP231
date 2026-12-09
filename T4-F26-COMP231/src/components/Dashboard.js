@@ -140,7 +140,12 @@ const Dashboard = ({
     useEffect(() => {
         if (condition === null || !wardrobeItems) return;
         if (outfitRef.current && condition === appliedConditionRef.current) return;
+        const wasInitialLoad = appliedConditionRef.current === null;
+        const requiresWaterproof = /rain|drizzle|sleet|snow|blizzard|pellets/i.test(condition || '');
+        const keptMatchesWeather = outfitRef.current
+            && (!requiresWaterproof || OUTFIT_CATEGORIES.every((cat) => !outfitRef.current[cat] || outfitRef.current[cat].isWaterproof === true));
         appliedConditionRef.current = condition;
+        if (wasInitialLoad && keptMatchesWeather) return;
         setOutfit(generateOutfit(1, null, wardrobeItems, null, condition, selectedTagFilterRef.current));
     }, [condition, wardrobeItems]);
 
