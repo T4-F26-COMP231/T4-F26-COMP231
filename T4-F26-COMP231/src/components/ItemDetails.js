@@ -9,6 +9,7 @@
 //US53 - Worn-count list, opened with the Usage button (TSK02)
 //US62 - Rest an overused item for two weeks, from the edit screen (TSK01)
 //US62 - A resting item is hidden in the wardrobe list; Show or End rest unhides it (TSK04)
+//US67 - Filter items by fit (TSK01, TSK02)
 import { saveItem, uploadPhoto, deleteItem, fetchWardrobeItems, getStoredItems } from '../api/items';
 import ItemCard from './ItemCard';
 import WornCountList from './WornCountList';
@@ -61,6 +62,13 @@ const FITS = [
   'Slim',
   'Regular',
   'Loose',
+];
+
+// US67 - TSK01: the fit chips above the wardrobe list.
+// "All" turns the fit filter off.
+const FIT_FILTERS = [
+  { value: null, label: 'All' },
+  ...FITS.map((fit) => ({ value: fit, label: fit })),
 ];
 
 const SECTIONS = [
@@ -658,6 +666,34 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
             })}
           </View>
 
+          {/* US67 - TSK01: fit chips, one fit at a time */}
+          <View
+            style={styles.fitChipsRow}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Fit"
+            testID="fit-filter-chips"
+          >
+            {FIT_FILTERS.map(({ value, label }) => {
+              const isSelected = selectedFitFilter === value;
+
+              return (
+                <TouchableOpacity
+                  key={label}
+                  style={[styles.fitChip, isSelected && styles.fitChipSelected]}
+                  onPress={() => setSelectedFitFilter(value)}
+                  activeOpacity={0.7}
+                  accessibilityRole="radio"
+                  aria-checked={isSelected}
+                  testID={`fit-filter-${label.toLowerCase()}`}
+                >
+                  <Text style={[styles.fitChipText, isSelected && styles.fitChipTextSelected]}>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.listContent}
@@ -671,7 +707,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
                   {itemsList.length === 0 ? 'Your wardrobe is empty' : 'No matching items'}
                 </Text>
                 <Text style={styles.emptyHint}>
-                  {itemsList.length === 0 ? 'Tap "+ Add item" to add you first clothing item.' : 'Try selecting a different fit or category.'}
+                  {itemsList.length === 0 ? 'Tap "+ Add item" to add your first clothing item.' : 'Try selecting a different fit or category.'}
                 </Text>
               </View>
             ) : (
@@ -2021,6 +2057,38 @@ const styles = StyleSheet.create({
   categorySummaryLabelSelected: {
     color: '#111827',
     fontWeight: '600',
+  },
+  fitChipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+  },
+  fitChip: {
+    flex: 1,
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: '#333333',
+    borderRadius: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  fitChipSelected: {
+    borderWidth: 2,
+    borderColor: '#222222',
+    backgroundColor: '#F2F2F2',
+  },
+  fitChipText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  fitChipTextSelected: {
+    color: '#111111',
   },
   categorySection: {
     marginBottom: 12,
