@@ -86,10 +86,36 @@ test('the item comes back to suggestions after 14 days', async ({ page }) => {
   await restItem(page, 6);
   await expect(restButton(page)).toBeDisabled();
 
+  // Verify that the item remains resting before expiration.
+  await page.clock.setFixedTime(new Date('2026-12-16T09:59:59'));
+  await page.reload();
+  await page.getByRole('tab', { name: 'Wardrobe' }).tap();
+
+  await expect(itemCard(page, 6)).toHaveCount(0);
+  await expect(page.getByTestId('rested-item-6')).toBeVisible();
+
+  // Verify that the item returns after 14 days.
   await page.clock.setFixedTime(new Date('2026-12-16T10:00:01'));
   await page.reload();
   await page.getByRole('tab', { name: 'Wardrobe' }).tap();
+
+  await expect(itemCard(page, 6)).toBeVisible();
+  await expect(page.getByTestId('rested-item-6')).toHaveCount(0);
+
   await itemCard(page, 6).tap();
   await expect(restButton(page)).toBeEnabled();
   await expect(restStatus(page)).toHaveText('Leave this item out of outfit suggestions for 2 weeks');
+
+  // Verify that the expired item returns to outfit suggestions.
+  await page.getByRole('tab', { name: 'Home' }).tap();
+
+  let sneakersSuggested = false;
+
+  for (let i = 0; i < 10 && !sneakersSuggested; i += 1) {
+    await page.getByTestId('replace-outfit-button').tap();
+    sneakersSuggested =
+      (await page.getByText('White sneakers').count()) > 0;
+  }
+
+  expect(sneakersSuggested).toBe(true);
 });

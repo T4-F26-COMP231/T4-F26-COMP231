@@ -79,5 +79,6 @@ npm run test:e2e          # Default browser acceptance tests
 npm run test:e2e:weather  # US34 - Weather card acceptance tests
 npm run test:colour       # US22 - Colour compatibility tests
 npm run test:e2e:swap     # US28 - Item swapping acceptance tests
+npm run test:e2e:rest     # US62 - Item resting and unhiding acceptance tests
 npm run test:e2e:all      # All acceptance test suites
 ```
