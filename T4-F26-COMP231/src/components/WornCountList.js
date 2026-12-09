@@ -3,6 +3,7 @@
 // TSK02: the worn-count list, opened with the Usage button on the Wardrobe tab.
 // Items are listed from least to most worn (the API sorts them).
 // US61 – TSK01: Filter button and menu for most-worn items.
+// US61 – TSK02: Most-worn lists the 10 most-worn items, most worn first.
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -17,6 +18,21 @@ const FILTER_OPTIONS = [
   { key: 'most-worn', label: 'Most-worn (Top 10)' },
   { key: '30-days', label: 'Not worn in 30 days or more' },
 ];
+
+// US61 – TSK02: the most-worn items, most worn first.
+// Items never worn are left out.
+// Items worn the same number of times are sorted by name.
+function mostWornItems(rows, limit = 10) {
+  return rows
+    .filter((row) => row.wearCount > 0)
+    .sort(
+      (a, b) =>
+        b.wearCount - a.wearCount ||
+        (a.name ?? '').localeCompare(b.name ?? '', undefined, { sensitivity: 'base' }) ||
+        a.itemId - b.itemId
+    )
+    .slice(0, limit);
+}
 
 /** "3 times", "1 time", "Never worn". */
 export function formatWearCount(count) {
@@ -56,6 +72,8 @@ export default function WornCountList({ userId = CURRENT_USER_ID, onBack }) {
       setError(null);
       if (filter === '30-days') {
             setRows(await fetchDaysSinceLastWorn({ userId }));
+        } else if (filter === 'most-worn') {
+            setRows(mostWornItems(await fetchWearCounts({ userId })));
         } else {
             setRows(await fetchWearCounts({ userId }));
         }
@@ -118,7 +136,11 @@ export default function WornCountList({ userId = CURRENT_USER_ID, onBack }) {
             <View style={styles.titleRow}>
               <View style={styles.titleBox}>
                 <Text style={styles.title} accessibilityRole="header">Wardrobe usage</Text>
-                <Text style={styles.subtitle}>Times each item has been worn, least worn first</Text>
+                <Text style={styles.subtitle}>
+                  {filter === 'most-worn'
+                    ? 'Top 10 by wear count, most worn first'
+                    : 'Times each item has been worn, least worn first'}
+                </Text>
               </View>
 
               <Pressable
@@ -145,9 +167,13 @@ export default function WornCountList({ userId = CURRENT_USER_ID, onBack }) {
           }
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No items yet</Text>
+              <Text style={styles.emptyTitle}>
+                {filter === 'most-worn' ? 'No worn items yet' : 'No items yet'}
+              </Text>
               <Text style={styles.emptyText}>
-                Add items to your wardrobe and log what you wear to see how often you wear each one.
+                {filter === 'most-worn'
+                  ? 'Mark an outfit as worn to see your most-worn items here.'
+                  : 'Add items to your wardrobe and log what you wear to see how often you wear each one.'}
               </Text>
             </View>
           }
