@@ -4,6 +4,7 @@
 //US14 - Tag an Item Pattern (TSK01)
 //US15 - Tag Item Fit (TSK01)
 //US16 - Tag Item Formality (TSK01, TSK02)
+//US17 - Edit item tags: a failed save keeps the form and shows its error (TSK02)
 //US18 - Remove a clothing item (TSK01, TSK02)
 //US36 - Waterproof flag (TSK01)
 //US53 - Worn-count list, opened with the Usage button (TSK02)
@@ -474,7 +475,8 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   };
 
   const handleSave = async () => {
-    if (!selectedItem && !photoUri) {
+    // US17 TSK02 – A photo that was uploaded before a failed save is still on the form, so it counts.
+    if (!selectedItem && !photoUri && !photoBlobUrl) {
       showTopError('Please upload or take a photo first.');
       return;
     }
@@ -503,7 +505,9 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
           finalPhotoUrl = uploadRes.photoUrl;
           itemToSave.photoUrl = finalPhotoUrl;
           showToast('success', 'Photo uploaded successfully!', 4000);
-          resetForm();
+          // US17 TSK02 – The form keeps the uploaded photo until the item is saved, so trying again does not upload it twice.
+          setPhotoUri(null);
+          setPhotoBlobUrl(finalPhotoUrl);
         } else {
           showToast('error', uploadRes.message || 'Upload failed', 4000);
           Alert.alert('Upload failed', uploadRes.message || 'Could not upload photo.');
@@ -521,16 +525,17 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
       }
     } else {
       itemToSave.photoUrl = finalPhotoUrl;
-      resetForm();
     }
 
     const result = await saveItem(itemToSave);
 
+    // US17 TSK02 – A failed save keeps the form as it was, and its message shows at the top on web and phones.
     if (!result.success) {
-      Alert.alert('Validation error', result.message);
+      showTopError(result.message);
       return;
     }
 
+    resetForm();
     Alert.alert('Success', result.message);
 
     if (selectedItem) {

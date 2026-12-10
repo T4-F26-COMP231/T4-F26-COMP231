@@ -11,8 +11,8 @@ import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
 import { requiresWarmLayer } from '../utils/temperatureRules';
 import WarmLayerDialog from './WarmLayerDialog';
 import { swapItem } from '../utils/swapItem';
-import { withoutRestedItems } from '../api/rest';
 import { extractGroupedExistingTags } from '../utils/existingTags';
+import { refreshOutfit } from '../utils/refreshOutfit';
 
 const RECOMMENDED_ITEMS = [
     { id: 1, name: 'White Oxford Shirt', category: 'Top' },
@@ -118,15 +118,17 @@ const Dashboard = ({
         const applyLoadedWardrobe = (items) => {
             setWardrobeItems(items);
 
-            const activeIds = new Set(withoutRestedItems(items).map((item) => item.id));
-            const kept = outfitRef.current;
-            const keptValid = kept
-                && OUTFIT_CATEGORIES.some((cat) => kept[cat])
-                && OUTFIT_CATEGORIES.every((cat) => !kept[cat] || activeIds.has(kept[cat].id));
+            // US17 TSK02 – Today's outfit is shown with the items as they are now, so edited tags show on Home.
+            // Home makes a new outfit when an item was removed or is resting, or when an edited item no longer fits.
+            const occasion = occasionOf(selectedTagFilterRef.current);
+            const wardrobeTag = wardrobeTagOf(selectedTagFilterRef.current);
+            const refreshed = refreshOutfit(outfitRef.current, items, conditionRef.current, occasion, wardrobeTag);
 
-            if (!keptValid) {
+            if (refreshed) {
+                setOutfit(refreshed);
+            } else {
                 appliedConditionRef.current = conditionRef.current;
-                setOutfit(generateOutfit(1, null, items, null, conditionRef.current, occasionOf(selectedTagFilterRef.current), wardrobeTagOf(selectedTagFilterRef.current)));
+                setOutfit(generateOutfit(1, null, items, null, conditionRef.current, occasion, wardrobeTag));
             }
         };
 
