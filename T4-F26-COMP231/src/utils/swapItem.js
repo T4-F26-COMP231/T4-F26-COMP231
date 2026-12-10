@@ -1,4 +1,5 @@
 // US28 - TSK2 - Retrieve all items within the same category
+// US42 - TSK3 - A swapped item keeps the tag chosen on Home.
 
 import sampleItems from '../api/sampleItems';
 import { getStoredItems } from '../api/items';
@@ -7,6 +8,7 @@ import { areColoursCompatible } from './colourCompatibility';
 import { withoutRestedItems } from '../api/rest';
 import { normalizeFormality } from '../constants/formalities';
 import { formalityForOccasion } from '../constants/occasions';
+import { itemHasTag } from './existingTags';
 
 // Check colour compatibility with the remaining outfit items
 const isCompatibleWithSelected = (item, selectedItems) =>
@@ -24,7 +26,8 @@ export const getItemsByCategory = (
     category,
     wardrobeOverride = null,
     currentWeather = null,
-    occasion = null) => {
+    occasion = null,
+    wardrobeTag = null) => {
         const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
 
         const wardrobe = withoutRestedItems(Array.isArray(stored) && stored.length > 0 ? stored : sampleItems);
@@ -36,7 +39,8 @@ export const getItemsByCategory = (
         return wardrobe.filter((item) =>
             (item.category || '').toLowerCase() === category.toLowerCase()
             && (!requiresWaterproof || item.isWaterproof === true)
-            && (!occasionFormality || normalizeFormality(item.formality) === occasionFormality));
+            && (!occasionFormality || normalizeFormality(item.formality) === occasionFormality)
+            && (!wardrobeTag || itemHasTag(item, wardrobeTag)));
     };
 
 // Select a replacement item from the same category
@@ -45,7 +49,8 @@ export const swapItem = (
     wardrobeItems,
     currentOutfit,
     currentWeather = null,
-    occasion = null) => {
+    occasion = null,
+    wardrobeTag = null) => {
         const currentItem = currentOutfit?.[category];
 
         if (!currentItem) {
@@ -56,7 +61,8 @@ export const swapItem = (
             category,
             wardrobeItems,
             currentWeather,
-            occasion
+            occasion,
+            wardrobeTag
         );
 
         // Retrieve the remaining outfit items

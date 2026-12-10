@@ -1,4 +1,5 @@
 // US42 TSK02 – Grab all existing tags from wardrobe items.
+// US42 TSK03 – Check whether an item has the tag chosen on Home.
 import { withoutRestedItems } from '../api/rest';
 import { formalityLabel } from '../constants/formalities';
 import { STYLE_LABELS } from '../constants/styles';
@@ -78,4 +79,17 @@ export function extractExistingTags(items) {
     }
   }
   return tags;
+}
+
+/**
+ * US42 TSK03 – Whether an item has a wardrobe tag chosen on Home, such as { group: 'colour', tag: 'White' }.
+ * The item is read the same way as for the chips, and capital letters do not matter.
+ */
+export function itemHasTag(item, wardrobeTag) {
+  const group = EXTRA_TAG_GROUPS.find(({ key }) => key === wardrobeTag?.group);
+  if (!group || !item || typeof wardrobeTag.tag !== 'string') {
+    return false;
+  }
+  const value = group.extract(item);
+  return typeof value === 'string' && value.trim().toLowerCase() === wardrobeTag.tag.trim().toLowerCase();
 }

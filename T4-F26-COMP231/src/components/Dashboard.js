@@ -31,6 +31,12 @@ const TAG_FILTER_OPTIONS = [
 
 const OUTFIT_CATEGORIES = ['Top', 'Bottom', 'Footwear', 'Accessory'];
 
+// US42 TSK03 – The Home filter holds one choice.
+// It is a Formality option ("Casual", "Work" or "Formal"), or a wardrobe tag such as { group: 'colour', tag: 'White' }.
+const occasionOf = (filter) => (typeof filter === 'string' ? filter : null);
+const wardrobeTagOf = (filter) => (filter && typeof filter === 'object' ? filter : null);
+const filterLabel = (filter) => wardrobeTagOf(filter)?.tag ?? filter;
+
 const Dashboard = ({
     onNavigate,
     onSaveOutfit,
@@ -78,12 +84,12 @@ const Dashboard = ({
         setSelectedTagFilterState(nextTag);
         onTagFilterChange?.(nextTag);
         setShowTagFilterMenu(false);
-        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition, nextTag));
+        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition, occasionOf(nextTag), wardrobeTagOf(nextTag)));
         setShowWarmLayerDialog(requiresWarmLayer(temperatureC));
     };
 
     const handleReplaceSuggestion = () => {
-        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition, selectedTagFilter));
+        setOutfit((prev) => generateOutfit(1, null, wardrobeItems, prev, condition, occasionOf(selectedTagFilter), wardrobeTagOf(selectedTagFilter)));
 
         // US35 TSK02 – Recommend a warm layer when the temperature is below 5°C.
         setShowWarmLayerDialog(requiresWarmLayer(temperatureC));
@@ -93,6 +99,8 @@ const Dashboard = ({
         () => extractGroupedExistingTags(wardrobeItems),
         [wardrobeItems]
     );
+
+    const chosenTag = wardrobeTagOf(selectedTagFilter);
 
     const outfitItemsList = outfit
         ? [outfit.Top, outfit.Bottom, outfit.Footwear, outfit.Accessory]
@@ -118,7 +126,7 @@ const Dashboard = ({
 
             if (!keptValid) {
                 appliedConditionRef.current = conditionRef.current;
-                setOutfit(generateOutfit(1, null, items, null, conditionRef.current, selectedTagFilterRef.current));
+                setOutfit(generateOutfit(1, null, items, null, conditionRef.current, occasionOf(selectedTagFilterRef.current), wardrobeTagOf(selectedTagFilterRef.current)));
             }
         };
 
@@ -146,7 +154,7 @@ const Dashboard = ({
             && (!requiresWaterproof || OUTFIT_CATEGORIES.every((cat) => !outfitRef.current[cat] || outfitRef.current[cat].isWaterproof === true));
         appliedConditionRef.current = condition;
         if (wasInitialLoad && keptMatchesWeather) return;
-        setOutfit(generateOutfit(1, null, wardrobeItems, null, condition, selectedTagFilterRef.current));
+        setOutfit(generateOutfit(1, null, wardrobeItems, null, condition, occasionOf(selectedTagFilterRef.current), wardrobeTagOf(selectedTagFilterRef.current)));
     }, [condition, wardrobeItems]);
 
     // US35-TSK02 - Displays a warm-layer recommendation
@@ -228,7 +236,8 @@ const Dashboard = ({
                 wardrobeItems,
                 prevOutfit,
                 condition,
-                selectedTagFilter
+                occasionOf(selectedTagFilter),
+                wardrobeTagOf(selectedTagFilter)
             );
 
             if (!replacementItem) {
@@ -292,7 +301,7 @@ const Dashboard = ({
                             ]}
                             onPress={() => setShowTagFilterMenu(true)}
                             accessibilityRole="button"
-                            accessibilityLabel={`Filter today's outfit${selectedTagFilter ? `: ${selectedTagFilter}` : ''}`}
+                            accessibilityLabel={`Filter today's outfit${selectedTagFilter ? `: ${filterLabel(selectedTagFilter)}` : ''}`}
                             testID="dashboard-filter-button"
                         >
                             <Text
@@ -301,7 +310,7 @@ const Dashboard = ({
                                     selectedTagFilter && styles.filterButtonTextActive,
                                 ]}
                             >
-                                {selectedTagFilter ? `${selectedTagFilter} ▾` : 'Filter ▾'}
+                                {selectedTagFilter ? `${filterLabel(selectedTagFilter)} ▾` : 'Filter ▾'}
                             </Text>
                         </Pressable>
                     </View>
@@ -384,16 +393,24 @@ const Dashboard = ({
                                         <View style={styles.tagChipsRow}>
                                             {group.tags.map((tag) => {
                                                 const testKey = tag.toLowerCase().replace(/\s+/g, '-');
+                                                const selected = chosenTag?.group === group.key && chosenTag?.tag === tag;
                                                 return (
                                                     <Pressable
                                                         key={testKey}
-                                                        style={({ pressed }) => [styles.tagChip, pressed && styles.filterButtonPressed]}
-                                                        onPress={() => {}}
+                                                        style={({ pressed }) => [
+                                                            styles.tagChip,
+                                                            selected && styles.tagChipSelected,
+                                                            pressed && styles.filterButtonPressed,
+                                                        ]}
+                                                        onPress={() => handleSelectTagFilter({ group: group.key, tag })}
                                                         accessibilityRole="button"
                                                         accessibilityLabel={tag}
+                                                        accessibilityState={{ selected }}
                                                         testID={`dashboard-existing-tag-${testKey}`}
                                                     >
-                                                        <Text style={styles.tagChipText}>{tag}</Text>
+                                                        <Text style={[styles.tagChipText, selected && styles.tagChipTextSelected]}>
+                                                            {selected ? `✓ ${tag}` : tag}
+                                                        </Text>
                                                     </Pressable>
                                                 );
                                             })}
@@ -648,6 +665,12 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '600',
         color: '#363636',
+    },
+    tagChipSelected: {
+        backgroundColor: '#363636',
+    },
+    tagChipTextSelected: {
+        color: '#FFFFFF',
     },
     checkmark: {
         fontSize: 17,
