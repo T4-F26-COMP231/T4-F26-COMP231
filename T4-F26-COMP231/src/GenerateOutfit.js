@@ -5,6 +5,7 @@ import { areColoursCompatible } from './utils/colourCompatibility';
 import { withoutRestedItems } from './api/rest';
 import { normalizeFormality } from './constants/formalities';
 import { formalityForOccasion } from './constants/occasions';
+import { itemHasTag } from './utils/existingTags';
 
 // Tracking of shown outfits and item IDs in the session to avoid repeating combinations
 const shownOutfitKeys = new Set();
@@ -40,7 +41,7 @@ const isCompatibleWithSelected = (item, selectedItems) =>
         return areColoursCompatible(selectedItem.colour, item.colour);
     });
 
-const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null, currentWeather = null, occasion = null) => {
+const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null, currentOutfit = null, currentWeather = null, occasion = null, wardrobeTag = null) => {
     // 1. Pull from the user's actual wardrobe (fall back to sampleItems only if wardrobe is empty)
     const stored = wardrobeOverride || (typeof getStoredItems === 'function' ? getStoredItems() : null);
     // US62 - Items that are resting are left out of suggestions until their rest ends.
@@ -51,11 +52,13 @@ const generateOutfit = (user = 1, requestedStyle = null, wardrobeOverride = null
     // US25 - With an occasion, only items of its formality are used. Without one, nothing is filtered.
     const occasionFormality = formalityForOccasion(occasion);
 
+    // US42 - With a wardrobe tag from the Home filter, only items with that tag are used.
     const itemsByCategory = (catKey) => {
         const cat = catKey.toLowerCase();
         return wardrobe.filter((i) => (i.category || '').toLowerCase() === cat
             && (!requiresWaterproof || i.isWaterproof === true)
-            && (!occasionFormality || normalizeFormality(i.formality) === occasionFormality));
+            && (!occasionFormality || normalizeFormality(i.formality) === occasionFormality)
+            && (!wardrobeTag || itemHasTag(i, wardrobeTag)));
     };
 
     const orderCandidates = (catKey, candidates) => {
