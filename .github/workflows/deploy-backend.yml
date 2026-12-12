@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  AZURE_WEBAPP_NAME: your-app-name  # Replace with your Azure App Service name
+  AZURE_WEBAPP_NAME: MyCombo # Replace with your Azure App Service name
   DOTNET_VERSION: '10.0.x'
   PROJECT_PATH: backend/MyCombo.Api/MyCombo.Api.csproj
 
