@@ -1,0 +1,76 @@
+
+name: Build and deploy MyCombo API to Azure
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-backend.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AZURE_WEBAPP_NAME: your-app-name  # Replace with your Azure App Service name
+  DOTNET_VERSION: '10.0.x'
+  PROJECT_PATH: backend/MyCombo.Api/MyCombo.Api.csproj
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Get repository files
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Install .NET 10
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # Restore dependencies
+      - name: Restore dependencies
+        run: dotnet restore "${{ env.PROJECT_PATH }}"
+
+      # Build backend
+      - name: Build application
+        run: dotnet build "${{ env.PROJECT_PATH }}" --configuration Release --no-restore
+
+      # Publish backend
+      - name: Publish application
+        run: dotnet publish "${{ env.PROJECT_PATH }}" --configuration Release --no-build --output "${{ runner.temp }}/publish"
+
+      # Upload published application
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-app
+          path: ${{ runner.temp }}/publish
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+
+    permissions:
+      contents: none
+
+    steps:
+      # Download published application
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dotnet-app
+
+      # Deploy to Azure
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}  # Replace with your Azure App Service name
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }} #Add the Azure publish profile as a GitHub repository secret
+          package: .
