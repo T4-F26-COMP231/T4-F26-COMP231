@@ -21,7 +21,7 @@ public sealed class WeatherService(HttpClient httpClient, IConfiguration configu
         string? postalCode,
         CancellationToken cancellationToken)
     {
-        var weatherApiKey = configuration["Weather-api-key"];
+        var weatherApiKey = configuration["WeatherApiKey"];
 
         if (string.IsNullOrWhiteSpace(weatherApiKey))
         {
