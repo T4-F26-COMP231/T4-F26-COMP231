@@ -1,15 +1,19 @@
-import React, { Component, useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import ItemCard from "./ItemCard";
+import SaveOutfitDialog from './SaveOutfitDialog';
 import generateOutfit from "../GenerateOutfit";
 import { fetchWardrobeItems } from '../api/items';
 import { fetchSavedOutfits, saveOutfit } from '../api/outfits';
-import {Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import { swapItem } from '../utils/swapItem';
 
-const NewOutfit = ({ onBack }) => {
+const NewOutfit = ({ onBack, onSaved }) => {
 
     const [outfit, setOutfit] = useState({});
 
+    const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
+    const [existingNames, setExistingNames] = useState([]);
+    const [saveError, setSaveError] = useState(null);
     const [wardrobeItems, setWardrobeItems] = useState(null);
     const [newOutfitName, onChangeNewOutfitName] = useState('New Outfit');
     const [tag, onChangeTag] = useState('Casual');
@@ -58,7 +62,7 @@ const NewOutfit = ({ onBack }) => {
                 if (active && res?.success && Array.isArray(res.data)) {
                     setWardrobeItems(res.data);
                     if (process.env.EXPO_PUBLIC_API_URL) {
-                        setOutfit(generateOutfit(1, null, res.data, null, condition));
+                        setOutfit(generateOutfit(1, tag, res.data, null, weather, occasion));
                     }
                 }
             })
@@ -70,7 +74,32 @@ const NewOutfit = ({ onBack }) => {
             active = false;
         };
     }, []);
-    
+
+    // Items shown in the save dialog (memoized so the dialog keeps the user's checkbox choices).
+    const outfitItemsList = useMemo(
+        () => [outfit?.Top, outfit?.Bottom, outfit?.Footwear, outfit?.Accessory]
+            .filter(Boolean)
+            .map((i, idx) => ({
+                id: i.id || idx + 1,
+                name: i.title || i.name,
+                category: i.category,
+                photoUrl: i.photoUrl || null,
+            })),
+        [outfit]
+    );
+
+    const handleSaveOutfit = async ({ name, tag: savedTag, itemIds, items }) => {
+        setIsSaveDialogOpen(false);
+        setSaveError(null);
+        try {
+            await saveOutfit({ userId: 1, name, tag: savedTag, itemIds, items });
+            setExistingNames((prev) => [...prev, name]);
+            onSaved?.(name);
+        } catch (err) {
+            setSaveError(err.message || 'Could not save the outfit. Please try again.');
+        }
+    };
+
     return (
         <ScrollView contentContainerStyle={styles.container} testID="new-outfit-screen">
             <Pressable onPress={onBack} 
@@ -122,6 +151,17 @@ const NewOutfit = ({ onBack }) => {
                     <Text style={styles.cancelButtonText}>Regenerate Suggestion</Text>
                 </Pressable>
             </View>
+            {saveError && <Text style={styles.errorText} accessibilityRole="alert">{saveError}</Text>}
+
+            <SaveOutfitDialog
+                visible={isSaveDialogOpen}
+                onClose={() => setIsSaveDialogOpen(false)}
+                onSave={handleSaveOutfit}
+                items={outfitItemsList}
+                existingNames={existingNames}
+                initialName={newOutfitName}
+                initialTag={tag}
+            />
         </ScrollView>
     );
 }
@@ -195,6 +235,11 @@ const styles = StyleSheet.create({
     buttonsContainer: {
         flexDirection: 'column',
         alignItems: 'center'
+    },
+    errorText: {
+        color: '#DC2626',
+        textAlign: 'center',
+        marginTop: 12,
     },
     textInput: {
         fontSize: 18,

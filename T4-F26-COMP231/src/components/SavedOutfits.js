@@ -118,7 +118,13 @@ export default function SavedOutfits({ user = CURRENT_USER }) {
           </Pressable>
         </View>
       ) : newOutfit ? (
-        <NewOutfit onBack={() => setNewOutfit(false)}/>
+        <NewOutfit
+          onBack={() => setNewOutfit(false)}
+          onSaved={async () => {
+            setNewOutfit(false);
+            await load();
+          }}
+        />
       ) : (
         <>
         <FlatList
