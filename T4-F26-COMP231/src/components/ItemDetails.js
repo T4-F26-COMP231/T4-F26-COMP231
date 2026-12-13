@@ -4,11 +4,13 @@
 //US14 - Tag an Item Pattern (TSK01)
 //US15 - Tag Item Fit (TSK01)
 //US16 - Tag Item Formality (TSK01, TSK02)
+//US17 - Edit item tags: a failed save keeps the form and shows its error (TSK02)
 //US18 - Remove a clothing item (TSK01, TSK02)
 //US36 - Waterproof flag (TSK01)
 //US53 - Worn-count list, opened with the Usage button (TSK02)
 //US62 - Rest an overused item for two weeks, from the edit screen (TSK01)
 //US62 - A resting item is hidden in the wardrobe list; Show or End rest unhides it (TSK04)
+//US67 - Filter items by fit (TSK01, TSK02)
 import { saveItem, uploadPhoto, deleteItem, fetchWardrobeItems, getStoredItems } from '../api/items';
 import ItemCard from './ItemCard';
 import WornCountList from './WornCountList';
@@ -33,6 +35,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Logo from '../../assets/MyComboLogo.png';
 import { COLOURS, DEFAULT_COLOUR } from '../constants/colours';
 import { FORMALITIES, DEFAULT_FORMALITY, formalityLabel, normalizeFormality } from '../constants/formalities';
+import { filterItemsByFit } from '../utils/fitFilter';
 
 // TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
 // User 1 is Alex Morgan in the API's sample data.
@@ -60,6 +63,13 @@ const FITS = [
   'Slim',
   'Regular',
   'Loose',
+];
+
+// US67 - TSK01: the fit chips above the wardrobe list.
+// "All" turns the fit filter off.
+const FIT_FILTERS = [
+  { value: null, label: 'All' },
+  ...FITS.map((fit) => ({ value: fit, label: fit })),
 ];
 
 const SECTIONS = [
@@ -110,6 +120,8 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   // Bumped when an item is unhidden, so the wardrobe list shows it again.
   const [, setRestsVersion] = useState(0);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState(null);
+  // US67 - TSK02 - Filter wardrobe items by fit
+  const [selectedFitFilter, setSelectedFitFilter] = useState(null);
   const [collapsedSections, setCollapsedSections] = useState([]);
   const [deleteToastMessage, setDeleteToastMessage] = useState(null);
 
@@ -463,7 +475,8 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
   };
 
   const handleSave = async () => {
-    if (!selectedItem && !photoUri) {
+    // US17 TSK02 – A photo that was uploaded before a failed save is still on the form, so it counts.
+    if (!selectedItem && !photoUri && !photoBlobUrl) {
       showTopError('Please upload or take a photo first.');
       return;
     }
@@ -492,7 +505,9 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
           finalPhotoUrl = uploadRes.photoUrl;
           itemToSave.photoUrl = finalPhotoUrl;
           showToast('success', 'Photo uploaded successfully!', 4000);
-          resetForm();
+          // US17 TSK02 – The form keeps the uploaded photo until the item is saved, so trying again does not upload it twice.
+          setPhotoUri(null);
+          setPhotoBlobUrl(finalPhotoUrl);
         } else {
           showToast('error', uploadRes.message || 'Upload failed', 4000);
           Alert.alert('Upload failed', uploadRes.message || 'Could not upload photo.');
@@ -510,16 +525,17 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
       }
     } else {
       itemToSave.photoUrl = finalPhotoUrl;
-      resetForm();
     }
 
     const result = await saveItem(itemToSave);
 
+    // US17 TSK02 – A failed save keeps the form as it was, and its message shows at the top on web and phones.
     if (!result.success) {
-      Alert.alert('Validation error', result.message);
+      showTopError(result.message);
       return;
     }
 
+    resetForm();
     Alert.alert('Success', result.message);
 
     if (selectedItem) {
@@ -547,6 +563,9 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
       setItemsList((prev) => [newItem, ...prev]);
     }
   };
+
+  // US67 - TSK02: Retrieve wardrobe items matching the selected fit
+  const filteredItems = filterItemsByFit(itemsList,selectedFitFilter);
 
   return (
     <View style={styles.container}>
@@ -608,7 +627,7 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
           {/* Category breakdown summary bar matching home dashboard */}
           <View style={styles.categoriesSummaryRow}>
             {SECTIONS.map((section) => {
-              const count = itemsList.filter(
+              const count = filteredItems.filter(
                 (i) => (i.category || '').toLowerCase() === section.key.toLowerCase()
               ).length;
               const isSelected = selectedCategoryFilter === section.key;
@@ -652,22 +671,56 @@ export default function ItemDetails({ item = null, onRemove, onCancel, initialMo
             })}
           </View>
 
+          {/* US67 - TSK01: fit chips, one fit at a time */}
+          <View
+            style={styles.fitChipsRow}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Fit"
+            testID="fit-filter-chips"
+          >
+            {FIT_FILTERS.map(({ value, label }) => {
+              const isSelected = selectedFitFilter === value;
+
+              return (
+                <TouchableOpacity
+                  key={label}
+                  style={[styles.fitChip, isSelected && styles.fitChipSelected]}
+                  onPress={() => setSelectedFitFilter(value)}
+                  activeOpacity={0.7}
+                  accessibilityRole="radio"
+                  aria-checked={isSelected}
+                  testID={`fit-filter-${label.toLowerCase()}`}
+                >
+                  <Text style={[styles.fitChipText, isSelected && styles.fitChipTextSelected]}>
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
           >
-            {itemsList.length === 0 ? (
+            {filteredItems.length === 0 ||
+              (selectedCategoryFilter && !filteredItems.some((i) =>
+                (i.category || '').toLowerCase() === selectedCategoryFilter.toLowerCase())) ? (
               <View style={styles.emptyContainer}>
-                <Text style={styles.emptyTitle}>Your wardrobe is empty</Text>
-                <Text style={styles.emptyHint}>Tap "+ Add item" to add your first clothing item.</Text>
+                <Text style={styles.emptyTitle}>
+                  {itemsList.length === 0 ? 'Your wardrobe is empty' : 'No matching items'}
+                </Text>
+                <Text style={styles.emptyHint}>
+                  {itemsList.length === 0 ? 'Tap "+ Add item" to add your first clothing item.' : 'Try selecting a different fit or category.'}
+                </Text>
               </View>
             ) : (
               (selectedCategoryFilter
                 ? SECTIONS.filter((s) => s.key === selectedCategoryFilter)
                 : SECTIONS
               ).map((section) => {
-                const sectionItems = itemsList.filter(
+                const sectionItems = filteredItems.filter(
                   (i) => (i.category || '').toLowerCase() === section.key.toLowerCase()
                 );
                 if (sectionItems.length === 0) return null;
@@ -2009,6 +2062,38 @@ const styles = StyleSheet.create({
   categorySummaryLabelSelected: {
     color: '#111827',
     fontWeight: '600',
+  },
+  fitChipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+  },
+  fitChip: {
+    flex: 1,
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: '#333333',
+    borderRadius: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  fitChipSelected: {
+    borderWidth: 2,
+    borderColor: '#222222',
+    backgroundColor: '#F2F2F2',
+  },
+  fitChipText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  fitChipTextSelected: {
+    color: '#111111',
   },
   categorySection: {
     marginBottom: 12,

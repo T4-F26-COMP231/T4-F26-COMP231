@@ -48,11 +48,12 @@ public static class DevSeedData
         db.ClothingItems.AddRange(oxford, tee, chinos, jeans, loafers, sneakers, belt, watch);
 
         // Keep the frontend's 30 sample items available from the API during local development.
+        // US17 TSK02 – Every pattern is one of the app's fixed patterns, so each item can be edited and saved in the app.
         var sampleItems = new (string Name, ItemCategory Category, string Colour, string Pattern, ItemFit Fit)[]
         {
             ("White Cotton T-Shirt", ItemCategory.Top, "White", "Solid", ItemFit.Regular),
             ("Blue Denim Jeans", ItemCategory.Bottom, "Blue", "Solid", ItemFit.Slim),
-            ("Black Graphic Hoodie", ItemCategory.Top, "Black", "Graphic", ItemFit.Loose),
+            ("Black Graphic Hoodie", ItemCategory.Top, "Black", "Solid", ItemFit.Loose),
             ("Grey Sweatpants", ItemCategory.Bottom, "Grey", "Solid", ItemFit.Loose),
             ("White Running Shoes", ItemCategory.Footwear, "White", "Solid", ItemFit.Regular),
             ("Red Plaid Flannel Shirt", ItemCategory.Top, "Red", "Plaid", ItemFit.Regular),
@@ -60,16 +61,16 @@ public static class DevSeedData
             ("Denim Jacket", ItemCategory.Top, "Blue", "Solid", ItemFit.Loose),
             ("Navy Work Polo", ItemCategory.Top, "Navy", "Solid", ItemFit.Regular),
             ("Black Cargo Pants", ItemCategory.Bottom, "Black", "Solid", ItemFit.Loose),
-            ("Steel-Toe Work Boots", ItemCategory.Footwear, "Brown", "Leather", ItemFit.Regular),
+            ("Steel-Toe Work Boots", ItemCategory.Footwear, "Brown", "Solid", ItemFit.Regular),
             ("Grey Work Shirt", ItemCategory.Top, "Grey", "Solid", ItemFit.Regular),
             ("Khaki Work Pants", ItemCategory.Bottom, "Tan", "Solid", ItemFit.Regular),
             ("Black Utility Jacket", ItemCategory.Top, "Black", "Solid", ItemFit.Loose),
-            ("Black Leather Work Belt", ItemCategory.Accessory, "Black", "Leather", ItemFit.Regular),
+            ("Black Leather Work Belt", ItemCategory.Accessory, "Black", "Solid", ItemFit.Regular),
             ("Light Blue Dress Shirt", ItemCategory.Top, "Light Blue", "Solid", ItemFit.Slim),
             ("Charcoal Dress Pants", ItemCategory.Bottom, "Charcoal", "Solid", ItemFit.Slim),
-            ("Brown Leather Loafers", ItemCategory.Footwear, "Brown", "Leather", ItemFit.Regular),
+            ("Brown Leather Loafers", ItemCategory.Footwear, "Brown", "Solid", ItemFit.Regular),
             ("Navy Striped Sweater", ItemCategory.Top, "Navy", "Stripes", ItemFit.Regular),
-            ("Brown Leather Dress Belt", ItemCategory.Accessory, "Brown", "Leather", ItemFit.Regular),
+            ("Brown Leather Dress Belt", ItemCategory.Accessory, "Brown", "Solid", ItemFit.Regular),
             ("Green Cotton T-Shirt", ItemCategory.Top, "Green", "Solid", ItemFit.Regular),
             ("Purple Casual Pants", ItemCategory.Bottom, "Purple", "Solid", ItemFit.Regular),
             ("Yellow Polo Shirt", ItemCategory.Top, "Yellow", "Solid", ItemFit.Regular),

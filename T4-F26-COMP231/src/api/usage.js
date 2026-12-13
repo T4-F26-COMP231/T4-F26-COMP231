@@ -1,5 +1,8 @@
 // US53 – How many times each item has been worn (TSK02: the worn-count list).
 //
+// US43 - Mark as worn. TSK01: the Mark as worn button. TSK02: marking each item in the outfit as worn,
+// updating the wear count and last worn date for each item.
+//
 // Base URL of the ASP.NET Core Web API, e.g. set in a .env file:
 //   EXPO_PUBLIC_API_URL=https://<your-app-service>.azurewebsites.net
 import { getStoredItems } from './items';
@@ -59,6 +62,49 @@ export async function fetchDaysSinceLastWorn({ userId, token } = {}) {
   }
   if (!response.ok) {
     throw new Error(`Could not load days since last worn (HTTP ${response.status})`);
+  }
+
+  return response.json();
+}
+
+/** Marks an item as worn */
+export async function MarkItemAsWorn({ userId, itemId, token } = {}) {
+  if (!API_URL) {
+    const wear = SAMPLE_WEAR[itemId] ?? {
+      wearCount: 0,
+      daysSinceLastWorn: 0
+    };
+
+    wear.wearCount++;
+    wear.daysSinceLastWorn = 0;
+    SAMPLE_WEAR[itemId] = wear;
+    return;
+  }
+
+  const wornOn = toDateOnly(new Date());
+
+  const url = `${API_URL}/api/users/${userId}/usage/mark-worn/${itemId}?wornOn=${wornOn}`;
+
+  let response;
+
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  } catch {
+    throw new Error(
+      'Could not reach MyCombo. Check your connection and try again.'
+    );
+  }
+
+  if (!response.ok) {
+    const body = await response.text();
+    console.log('API error:', response.status, body);
+
+    throw new Error(
+      'Could not mark item as worn (HTTP ${response.status})'
+    );
   }
 
   return response.json();

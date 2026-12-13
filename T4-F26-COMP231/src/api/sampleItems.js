@@ -1,3 +1,4 @@
+// US17 TSK02 – Every pattern is one of the app's fixed patterns, the same as in the API's seed data.
 const sampleItems = [
   {
     id: 1,
@@ -25,7 +26,7 @@ const sampleItems = [
     title: "Black Graphic Hoodie",
     category: "Top",
     colour: "Black",
-    pattern: "Graphic",
+    pattern: "Solid",
     fit: "Loose",
     style: "Everyday"
   },
@@ -105,7 +106,7 @@ const sampleItems = [
     title: "Steel-Toe Work Boots",
     category: "Footwear",
     colour: "Brown",
-    pattern: "Leather",
+    pattern: "Solid",
     fit: "Regular",
     style: "Workwear"
   },
@@ -145,7 +146,7 @@ const sampleItems = [
     title: "Black Leather Work Belt",
     category: "Accessory",
     colour: "Black",
-    pattern: "Leather",
+    pattern: "Solid",
     fit: "Regular",
     style: "Workwear"
   },
@@ -175,7 +176,7 @@ const sampleItems = [
     title: "Brown Leather Loafers",
     category: "Footwear",
     colour: "Brown",
-    pattern: "Leather",
+    pattern: "Solid",
     fit: "Regular",
     style: "Business Casual"
   },
@@ -195,7 +196,7 @@ const sampleItems = [
     title: "Brown Leather Dress Belt",
     category: "Accessory",
     colour: "Brown",
-    pattern: "Leather",
+    pattern: "Solid",
     fit: "Regular",
     style: "Business Casual"
   },

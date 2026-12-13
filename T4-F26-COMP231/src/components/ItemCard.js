@@ -43,16 +43,23 @@ const ItemCard = ({ item, onPress, replace }) => {
                 <Text style={styles.subtitleText}
                     testID={replace ? `outfit-item-details-${category}` : undefined}>{subtitle}</Text>
             </View>
+            <View style={styles.actionGroup}>
                 <TouchableOpacity style={styles.hideButton} onPress={() => setIsHidden(!isHidden)}>
-                    {isHidden && <Image source={VisibleIcon} /> }
-                    {!isHidden && <Image source={HiddenIcon} />}
+                    {isHidden && <Image source={VisibleIcon} style={styles.actionIcon} />}
+                    {!isHidden && <Image source={HiddenIcon} style={styles.actionIcon} />}
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.swapButton} onPress={replace}
-                    accessibilityRole={replace ? "button" : undefined}
-                    accessibilityLabel={replace ? `Swap ${category}` : undefined}
-                    testID={replace ? `swap-item-${category}` : undefined}>
-                    {isSwappable && <Image source={SwapIcon} />}
-                </TouchableOpacity>
+                {isSwappable ? (
+                    <TouchableOpacity
+                        style={styles.swapButton}
+                        onPress={replace}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Swap ${category}`}
+                        testID={`swap-item-${category}`}
+                    >
+                        <Image source={SwapIcon} style={styles.actionIcon} />
+                    </TouchableOpacity>
+                ) : null}
+            </View>
         </>
     );
 
@@ -90,7 +97,7 @@ const ItemCard = ({ item, onPress, replace }) => {
     }
 
     return (
-        <View style={styles.itemCard}>
+        <View style={replace ? styles.suggestionCard : styles.itemCard}>
             {!isHidden ? itemBody : hiddenBody}
         </View>
     );
@@ -106,14 +113,27 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
         paddingHorizontal: 16,
     },
+    suggestionCard: {
+        width: '100%',
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#363636',
+        borderRadius: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+    },
     image: {
-        width: 50,
-        height: 50,
-        borderRadius: 4,
+        width: 48,
+        height: 48,
+        borderRadius: 6,
+        backgroundColor: '#F5F5F5',
         resizeMode: 'contain',
     },
     title: {
         flex: 1,
+        minWidth: 0,
         flexDirection: 'column',
         paddingHorizontal: 12,
     },
@@ -123,48 +143,56 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
+    actionGroup: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        flexShrink: 0,
+    },
     editButton: {
         minHeight: 44,
         paddingHorizontal: 12,
-        borderRadius: 6,
+        borderRadius: 8,
         borderWidth: 1,
-        borderColor: '#222222',
+        borderColor: '#363636',
         justifyContent: 'center',
         alignItems: 'center',
         marginLeft: 8,
     },
     hideButton: {
-        minHeight: 36,
+        minHeight: 40,
         width: 40,
-        paddingHorizontal: 12,
-        borderRadius: 6,
+        borderRadius: 8,
         borderWidth: 1,
+        borderColor: '#363636',
+        backgroundColor: '#FFFFFF',
         justifyContent: 'center',
         alignItems: 'center',
-        marginHorizontal: 8,
-        borderColor: '#222222'
     },
     showButton: {
-        height: 36,
+        height: 40,
         width: 40,
-        paddingHorizontal: 12,
-        borderRadius: 6,
-        borderWidth: 0,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#363636',
+        backgroundColor: '#E8175D',
         justifyContent: 'center',
         alignItems: 'center',
-        marginHorizontal: 8,
-        backgroundColor: '#E8175D'
     },
     swapButton: {
-        minHeight: 36,
+        minHeight: 40,
         width: 40,
-        paddingHorizontal: 12,
-        borderRadius: 6,
-        borderWidth: 0,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#363636',
+        backgroundColor: '#E8175D',
         justifyContent: 'center',
         alignItems: 'center',
-        marginHorizontal: 8,
-        backgroundColor: '#E8175D'
+    },
+    actionIcon: {
+        width: 18,
+        height: 18,
+        resizeMode: 'contain',
     },
     hiddenCard: {
         flexDirection: 'row',

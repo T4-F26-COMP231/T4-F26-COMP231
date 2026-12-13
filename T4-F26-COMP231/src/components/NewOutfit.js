@@ -17,7 +17,7 @@ const NewOutfit = ({ onBack }) => {
     const [occasion, onChangeOccasion] = useState('Everyday');
     
     const handleReplaceSuggestion = () => {
-        setOutfit(generateOutfit(1, tag, wardrobeItems, null, weather, occasion));
+        setOutfit((prev) => generateOutfit(1, tag, wardrobeItems, prev, weather, occasion));
     }
 
     useEffect(() => {

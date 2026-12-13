@@ -1,16 +1,48 @@
 // US58 – Delete a saved outfit. TSK02: the Delete button. TSK03: deleting the outfit from the
 // Outfits screen, after a confirmation popup. The outfit's items stay in the wardrobe.
+// US43 - Mark as worn. TSK01: the Mark as worn button. TSK02: marking each item in the outfit as worn,
+// updating the wear count and last worn date for each item.
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, Alert, Platform } from 'react-native';
+import { MarkItemAsWorn } from '../api/usage';
 
-export default function EditOutfit({ outfit, onBack, onDelete }) {
+// TODO: use the signed-in user once Microsoft Entra External ID sign-in is configured.
+// User 1 is Alex Morgan in the API's sample data.
+const CURRENT_USER_ID = 1;
+
+export default function EditOutfit({userId = CURRENT_USER_ID, outfit, onBack, onDelete }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
+  const [markingAsWorn, setMarkingAsWorn] = useState(false);
+
+  const handleMarkAsWorn = async () => {
+    setMarkingAsWorn(true);
+    setError('');
+    try {
+      // Mark each item in the outfit as worn.
+      for (const item of outfit.items) {
+        await MarkItemAsWorn({ userId, itemId: item.id });
+      }
+      // Success message
+      if (Platform.OS === 'web') {
+          window.alert('Outfit successfully marked as worn.');
+      } else {
+          Alert.alert(
+              'Success',
+              'Outfit successfully marked as worn.'
+          );
+      }
+    } catch (err) {
+      setError(err.message || 'Could not mark outfit as worn.');
+    } finally {
+      setMarkingAsWorn(false);
+    }
+  };  
 
   const handleConfirmDelete = async () => {
     setDeleting(true);
-    setError(null);
+    setError('');
     try {
       await onDelete?.(outfit);
       setShowDeleteConfirm(false);
@@ -68,6 +100,17 @@ export default function EditOutfit({ outfit, onBack, onDelete }) {
       {error ? (
         <Text style={styles.error} testID="delete-outfit-error">{error}</Text>
       ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Mark as worn"
+        testID="mark-outfit-worn-button"
+        style={({ pressed }) => [styles.markWornButton, pressed && styles.pressed]}
+        //Handle mark as worn functionality
+        onPress={handleMarkAsWorn}
+      >
+        <Text style={styles.markWornText}>Mark as worn</Text>
+      </Pressable>
 
       <Pressable
         onPress={() => setShowDeleteConfirm(true)}
@@ -199,6 +242,20 @@ const styles = StyleSheet.create({
   itemCategory: {
     fontSize: 12,
     color: '#666666',
+  },
+  markWornButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 28,
+    borderWidth: 1,
+    borderColor: '#222222',
+    borderRadius: 6,
+  },
+  markWornText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#222222',
   },
   deleteButton: {
     minHeight: 48,
