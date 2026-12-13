@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Image } from 'react-native';
 import {
   SafeAreaProvider,
   SafeAreaView,
@@ -15,7 +15,10 @@ import TicketSubmission from './src/components/TicketSubmission';
 import SavedOutfits from './src/components/SavedOutfits';
 import HelpDesk from './src/components/HelpDesk';
 import Support from './src/components/Support';
+import Icon from './assets/MyComboIcon.png';
+import * as SplashScreen from 'expo-splash-screen';
 
+SplashScreen.preventAutoHideAsync();
 
 const SCREENS = {
   home: Dashboard,
@@ -33,6 +36,21 @@ export default function App() {
   const [homeTagFilter, setHomeTagFilter] = useState(null);
   const [homeCondition, setHomeCondition] = useState(null);
   const ActiveScreen = SCREENS[activeTab] ?? UserDirectory;
+  const [appReady, setAppReady] = useState(false);
+  
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppReady(true);
+    }, 2000);
+  }, []);
+
+  if (!appReady) {
+    return (
+      <View style={styles.webSplash}>
+        <Image source={Icon} style={styles.Icon} resizeMode="contain" />
+      </View>
+    );
+  }
   const screenProps = activeTab === 'home'
     ? {
         savedOutfit: homeOutfit,
@@ -79,6 +97,17 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: '#FFFFFF',
   },
+  webSplash: {
+      width: '100vw',
+      height: '100vh',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: '#FFFFFF',
+    },
+    Icon: {
+      width: '40%',
+      height: '40%',
+    },
 });
 
 //us256TSK01 - Add a swap button

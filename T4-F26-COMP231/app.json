@@ -42,7 +42,8 @@
         {
           "photosPermission": "Allow MyCombo to access your photos to upload clothing item photos."
         }
-      ]
+      ],
+      "expo-splash-screen"
     ]
   }
 }

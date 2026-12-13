@@ -34,15 +34,6 @@ const HelpDesk = ({ onNavigate }) => {
                     <Text style={styles.username}>Alex Morgan</Text>
                 </View>
                 <View style={styles.faqMain}>
-                <Pressable
-                    onPress={() => onNavigate('support')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                    testID="back-to-support-button"
-                    style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-                >
-                    <Text style={styles.backText}>‹ Go back</Text>
-                </Pressable>
                 <Text style={styles.h1}>Frequently Asked Questions</Text>
                 {faq.categories.map((cat, index) =>
                     <React.Fragment key={index}>
